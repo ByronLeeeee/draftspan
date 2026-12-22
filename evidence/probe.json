@@ -1,0 +1,270 @@
+{
+  "summary": {
+    "modes": {
+      "direct": {
+        "total": 1,
+        "ok": 1,
+        "wait_expired": 0,
+        "median_batch_ms": 4795.105,
+        "median_first_ms": 4148.36,
+        "median_follower_cache": 0
+      },
+      "first": {
+        "total": 1,
+        "ok": 1,
+        "wait_expired": 0,
+        "median_batch_ms": 4912.093,
+        "median_first_ms": 4402.961,
+        "median_follower_cache": 0
+      },
+      "complete": {
+        "total": 1,
+        "ok": 1,
+        "wait_expired": 0,
+        "median_batch_ms": 3784.755,
+        "median_first_ms": 2255.276,
+        "median_follower_cache": 0
+      },
+      "serial": {
+        "total": 1,
+        "ok": 1,
+        "wait_expired": 0,
+        "median_batch_ms": 2004.927,
+        "median_first_ms": 1430.385,
+        "median_follower_cache": 396
+      }
+    },
+    "comparable_volume": true,
+    "fastest_observed": "serial"
+  },
+  "records": [
+    {
+      "items": [
+        {
+          "value": {
+            "finish": "length",
+            "prompt_tokens": 412,
+            "output_tokens": 16,
+            "cached_tokens": 0
+          },
+          "error": null,
+          "start_ms": 0.86,
+          "first_ms": 4148.216,
+          "end_ms": 4794.796
+        },
+        {
+          "value": {
+            "finish": "length",
+            "prompt_tokens": 412,
+            "output_tokens": 16,
+            "cached_tokens": 0
+          },
+          "error": null,
+          "start_ms": 1.297,
+          "first_ms": 4148.093,
+          "end_ms": 4794.53
+        },
+        {
+          "value": {
+            "finish": "length",
+            "prompt_tokens": 413,
+            "output_tokens": 16,
+            "cached_tokens": 0
+          },
+          "error": null,
+          "start_ms": 1.574,
+          "first_ms": 4148.762,
+          "end_ms": 4794.899
+        },
+        {
+          "value": {
+            "finish": "length",
+            "prompt_tokens": 413,
+            "output_tokens": 16,
+            "cached_tokens": 0
+          },
+          "error": null,
+          "start_ms": 1.874,
+          "first_ms": 4148.503,
+          "end_ms": 4794.873
+        }
+      ],
+      "release": "direct",
+      "release_ms": 0.004,
+      "elapsed_ms": 4795.105,
+      "mode": "direct",
+      "trial": 0
+    },
+    {
+      "items": [
+        {
+          "value": {
+            "finish": "length",
+            "prompt_tokens": 412,
+            "output_tokens": 16,
+            "cached_tokens": 26
+          },
+          "error": null,
+          "start_ms": 0.24,
+          "first_ms": 954.745,
+          "end_ms": 4862.184
+        },
+        {
+          "value": {
+            "finish": "length",
+            "prompt_tokens": 412,
+            "output_tokens": 16,
+            "cached_tokens": 0
+          },
+          "error": null,
+          "start_ms": 955.239,
+          "first_ms": 4403.617,
+          "end_ms": 4911.636
+        },
+        {
+          "value": {
+            "finish": "length",
+            "prompt_tokens": 413,
+            "output_tokens": 16,
+            "cached_tokens": 0
+          },
+          "error": null,
+          "start_ms": 955.687,
+          "first_ms": 4402.786,
+          "end_ms": 4890.277
+        },
+        {
+          "value": {
+            "finish": "length",
+            "prompt_tokens": 413,
+            "output_tokens": 16,
+            "cached_tokens": 0
+          },
+          "error": null,
+          "start_ms": 956.066,
+          "first_ms": 4403.135,
+          "end_ms": 4911.703
+        }
+      ],
+      "release": "first",
+      "release_ms": 954.758,
+      "elapsed_ms": 4912.093,
+      "mode": "first",
+      "trial": 0
+    },
+    {
+      "items": [
+        {
+          "value": {
+            "finish": "length",
+            "prompt_tokens": 411,
+            "output_tokens": 16,
+            "cached_tokens": 26
+          },
+          "error": null,
+          "start_ms": 0.357,
+          "first_ms": 997.28,
+          "end_ms": 1178.461
+        },
+        {
+          "value": {
+            "finish": "length",
+            "prompt_tokens": 411,
+            "output_tokens": 16,
+            "cached_tokens": 0
+          },
+          "error": null,
+          "start_ms": 1178.765,
+          "first_ms": 2255.321,
+          "end_ms": 3770.991
+        },
+        {
+          "value": {
+            "finish": "length",
+            "prompt_tokens": 412,
+            "output_tokens": 16,
+            "cached_tokens": 0
+          },
+          "error": null,
+          "start_ms": 1178.927,
+          "first_ms": 3331.42,
+          "end_ms": 3784.548
+        },
+        {
+          "value": {
+            "finish": "length",
+            "prompt_tokens": 412,
+            "output_tokens": 16,
+            "cached_tokens": 398
+          },
+          "error": null,
+          "start_ms": 1179.18,
+          "first_ms": 2255.231,
+          "end_ms": 3770.794
+        }
+      ],
+      "release": "complete",
+      "release_ms": 1178.473,
+      "elapsed_ms": 3784.755,
+      "mode": "complete",
+      "trial": 0
+    },
+    {
+      "items": [
+        {
+          "value": {
+            "finish": "length",
+            "prompt_tokens": 410,
+            "output_tokens": 16,
+            "cached_tokens": 0
+          },
+          "error": null,
+          "start_ms": 0.224,
+          "first_ms": 1021.808,
+          "end_ms": 1196.567
+        },
+        {
+          "value": {
+            "finish": "length",
+            "prompt_tokens": 410,
+            "output_tokens": 16,
+            "cached_tokens": 396
+          },
+          "error": null,
+          "start_ms": 1196.606,
+          "first_ms": 1299.696,
+          "end_ms": 1475.396
+        },
+        {
+          "value": {
+            "finish": "length",
+            "prompt_tokens": 411,
+            "output_tokens": 16,
+            "cached_tokens": 396
+          },
+          "error": null,
+          "start_ms": 1475.453,
+          "first_ms": 1561.074,
+          "end_ms": 1746.626
+        },
+        {
+          "value": {
+            "finish": "length",
+            "prompt_tokens": 411,
+            "output_tokens": 16,
+            "cached_tokens": 397
+          },
+          "error": null,
+          "start_ms": 1746.676,
+          "first_ms": 1834.998,
+          "end_ms": 2004.761
+        }
+      ],
+      "release": "serial",
+      "release_ms": 0.002,
+      "elapsed_ms": 2004.927,
+      "mode": "serial",
+      "trial": 0
+    }
+  ]
+}

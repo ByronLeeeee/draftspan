@@ -1,0 +1,45 @@
+{
+  "forced_insert": {
+    "budget": 64,
+    "per_request_proposed_accepted": [
+      [
+        263,
+        232
+      ]
+    ],
+    "max_rectangular_slots": 32,
+    "nearby": 2,
+    "per_row_shapes": {
+      "1 rows K=7": 7,
+      "1 rows K=15": 6,
+      "1 rows K=31": 4
+    }
+  },
+  "mixed": {
+    "budget": 32,
+    "per_request_proposed_accepted": [
+      [
+        273,
+        269
+      ],
+      [
+        273,
+        273
+      ],
+      [
+        161,
+        161
+      ],
+      [
+        0,
+        0
+      ]
+    ],
+    "max_rectangular_slots": 32,
+    "nearby": 0,
+    "per_row_shapes": {
+      "4 rows K=7": 71,
+      "3 rows K=7": 30
+    }
+  }
+}

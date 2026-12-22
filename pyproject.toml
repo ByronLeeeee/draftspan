@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=61", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "draftspan"
+version = "0.1.0"
+description = "Request-local prompt drafts and bounded, explicit shared-prefix fan-out"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/ByronLeeeee/draftspan"
+Benchmarks = "https://github.com/ByronLeeeee/draftspan/blob/main/RESULTS.md"
+
+[project.scripts]
+draftspan = "l1_portable.__main__:main"
+draftspan-probe = "l1_portable.probe:main"
+l1-batch = "l1_portable.__main__:main"
+
+[tool.setuptools]
+packages = ["l1_portable"]

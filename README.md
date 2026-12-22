@@ -1,0 +1,133 @@
+# DraftSpan
+
+[English](README.en.md) · [移植协议](PORTING.md) · [实测数据](RESULTS.md) · [复测步骤](REPRODUCE.md) · [下载](https://github.com/ByronLeeeee/draftspan/releases)
+
+DraftSpan 为复述、局部改写和同材料多问提供两种可独立使用的优化。
+
+- **请求内原文查找**根据已提交的 token 定位可复制段落，遇到编辑时在附近重新匹配，再按连续接受情况和验证预算调整草稿长度。目标模型负责验证每一轮。
+- **共享前缀调度**比较直接并发、首个有效增量后并发、首条结束后并发和串行四种方式。现有 Agent 可直接调用 [Python 示例](examples/agent.py)。
+
+## 什么时候有用
+
+下表是 SmolLM2 135M Q8_0 在 Windows CPU 上的合成样本，时间包含预填充。前两行每次输出 320 个 token，对照为同一个 llama.cpp 程序的内置默认 Lookup。
+
+| 任务 | 对照耗时 | DraftSpan 耗时 | 耗时变化 |
+| --- | ---: | ---: | ---: |
+| 给出开头后续写原文 | 2.972 秒 | 2.768 秒 | −6.9% |
+| 直接照抄数字清单 | 2.623 秒 | 2.900 秒 | +10.6% |
+| 同材料四问，每问 16 token，直接并发与串行 | 3.204 秒 | 1.808 秒 | −43.6% |
+| 同材料四问，每问固定 128 token，直接并发与串行 | 5.736 秒 | 6.244 秒 | +8.9% |
+
+在上述两种复制任务中，调到 N=8、K 上限 63 的原生 Lookup 都更快。建议先跑后端自带的查找，再用自己的负载判断是否需要编辑恢复与批量限额。查看[全部对照及原始记录](RESULTS.md)。
+
+## 快速开始
+
+```sh
+git clone https://github.com/ByronLeeeee/draftspan.git
+cd draftspan
+python -m pip install .
+draftspan --help
+draftspan-probe --help
+```
+
+安装包和仓库名为 `draftspan`。Python 模块沿用 `l1_portable`，旧的 `l1-batch` 命令也可使用。验证基础功能不需要下载模型。
+
+```sh
+python -B -m unittest discover -s tests -v
+python checks/summarize.py
+```
+
+## 选择接入方式
+
+| 手上有什么 | 入口 | 能改变什么 |
+| --- | --- | --- |
+| 兼容 OpenAI Chat Completions 的流式文本端点 | `python -m l1_portable` | 请求发出的时机，主要影响重复预填充 |
+| llama.cpp 源码 | [原生补丁](patches/llama.cpp-fe8156f78-l1.patch) | 服务端用原文提议草稿，沿用原生验证 |
+| Hugging Face Transformers 4.46.3 | [候选适配](l1_portable/transformers.py) | 单条 CPU 文本，调用框架的 assisted generation |
+| 小型 GGUF 和 llama-cpp-python | [Python 示例](examples/llama_lookup.py) | 单请求、短上下文、贪心生成 |
+| 其他自研后端 | [C++ 头文件](include/l1_lookup.hpp) 或 [Python 实现](l1_portable/draft.py) | 查找、局部恢复、窗口选择。KV 和调度由后端负责 |
+
+本包是独立实现。具体模型能否加速要用同一后端的普通解码与内置查找做对照。见 [实测](RESULTS.md) 和 [迁移协议](PORTING.md)。
+
+## 1. 同材料多问
+
+需要 Python 3.10 或更新版本。源码根目录可直接运行，客户端仅使用标准库。也可以从 [Releases](https://github.com/ByronLeeeee/draftspan/releases) 下载 wheel 后离线安装。下面的地址指向用户自己运行的服务。先把模型别名换成自己的。
+
+```sh
+python -m l1_portable examples/questions.json --base-url http://127.0.0.1:8080/v1 --model demo --mode direct --metrics-only
+python -m l1_portable examples/questions.json --base-url http://127.0.0.1:8080/v1 --model demo --mode first --metrics-only
+```
+
+示例是虚构的短材料，只适合检查连接。测速请用较长的合成材料，确保不同轮次使用独立冷前缀或重启隔离测试实例。重复提交同一份已缓存材料会夸大后测方案的优势。
+
+输入 JSON 只有 `material`、`questions` 和可选 `system`。同一批限一个用户、一份材料、同一模型和一组独立问题。程序依序拼接材料、两个换行和问题。它不会替用户拆分相互依赖的推理步骤。每个问题都独立生成。默认输出按原顺序包含回答，可加 `--metrics-only` 只输出计数与耗时。
+
+| 参数 | 放行方式 |
+| --- | --- |
+| `--mode direct` | 默认，立即并发。服务端已经合并同批前缀时先用它 |
+| `--mode first` | 第一条有非空正文或推理增量时放行。只收到了角色或 HTTP 头会继续等 |
+| `--mode complete` | 第一条流结束后放行。适用于完成后才发布缓存的服务 |
+| `--mode serial` | 同时只发一问。用于测试只复用空闲序列的服务 |
+
+`first` 和 `complete` 默认等待上限为 3.5 秒，超时或首条出错都放行。`--parallel` 默认为 8，`--wait-seconds` 只控制等待首条的时间，`--timeout` 控制网络读写超时。并发模式下计时从整批到达开始，`first_ms` 包含排队，遇到思考模型按第一个有效流增量计。`cached_tokens` 为后端上报的计数，缺失是 null。`finish=length` 表示生成到上限。任何一问失败时退出码为 1，其他结果仍保留。
+
+如果需要密钥，设置环境变量并传 `--key-env MY_KEY`，客户端只读取明确指定的变量。默认使用 HTTPS 或本机回环 HTTP。只有受信网络才考虑 `--allow-http`。程序拒绝自动重定向。端点必须是可信的，因为问题和材料会发给该端点。默认请求流式用量，后端若不支持 `stream_options` 就加 `--no-usage`。仅在目标服务已支持分界字段时使用 `--profile ninfer`。默认标准模式不带专有字段。
+
+已有 Agent 可以直接调用 `l1_portable.batch.fanout`。让 SDK 的流式回调在真正可复用时触发 `ready()`，见 [示例](examples/agent.py)。不要把不同用户或不同材料凑到同一批。隔离后端的 KV 缓存仍然依靠服务端自身的权限和缓存策略。
+
+### 给新端点做一次合成测试
+
+```sh
+python -m l1_portable.probe --base-url http://127.0.0.1:8080/v1 --model demo --rows 24 --rounds 1 --count 4 --max-tokens 16
+```
+
+这条命令会发 16 个独立请求，使用数字、书桌和读书任务组成的合成英文材料。每个条件使用新的材料编号，尽量消除上一批热缓存的影响。可以增加 rows 达到后端的最低缓存长度，并用真实业务常见的输出长度再测一次。默认 4 轮、4 路，共 64 个请求。收费端点会产生用量。只在自有或获准端点运行。命令只输出指标。若有失败、缺少用量或整批输入或输出 token 数最小值低于最大值的 95%，就将 fastest_observed 留空。单轮排名仅用于检查接入，脚本不会自动改动服务配置。
+
+## 2. 使用独立的 llama.cpp 补丁
+
+先准备 [固定版本](https://github.com/ggml-org/llama.cpp/tree/fe8156f789011f6ea0baf6917ea09f88b89d9554) 的独立干净源码树。补丁自带头文件，打开功能只需增加一个参数。以下命令在源码树根目录执行，替换补丁和模型绝对路径。
+
+```sh
+git rev-parse HEAD
+git apply --check /path/to/llama.cpp-fe8156f78-l1.patch
+git apply /path/to/llama.cpp-fe8156f78-l1.patch
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DLLAMA_BUILD_UI=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_APP=OFF
+cmake --build build --config Release --target llama-server --parallel 2
+build/bin/llama-server -m /path/to/model.gguf --alias demo --host 127.0.0.1 --port 8080 -np 1 --spec-type ngram-simple --spec-ngram-simple-size-n 8 --spec-ngram-simple-size-m 15 --spec-l1-positions 16
+```
+
+Windows 的 Visual Studio 生成器一般把程序放在 `build/bin/Release/llama-server.exe`。使用静态库编译的实测参数见 [复测步骤](REPRODUCE.md)。本机只验证了固定版本 Windows CPU。其他提交建议人工比对接口后重新生成差异。使用标准 Git LF 行尾可避免行尾冲突。
+
+正数 `--spec-l1-positions` 配合 `--spec-type ngram-simple` 启用移植策略。入口固定比较 8 个 token ID，附近恢复最短 4 个。`size-m` 是单条草稿的上限。程序按当前参与 L1 的序列数分摊位置预算，每行预留一个锚点。它是本提议器的额外限额，真实 KV、输出预算和批次资源仍由 llama.cpp 管理。省略新参数或设为 0 会运行原来的 ngram-simple。连同 `--spec-type` 及相关参数一起省略即可对照普通解码。清洁工作树可用 `git apply --reverse --check` 后再反向应用，重新编译还原。
+
+## 3. Python 适配与原生接入
+
+已安装 `llama-cpp-python==0.3.16` 和 NumPy 时，可运行以下短示例。
+
+```sh
+python examples/llama_lookup.py /path/to/model.gguf --max-k 7 --max-new 96
+python -m unittest discover -s tests -v
+```
+
+示例使用模型自带的补全循环。0.3.16 中须显式传 `logits_all=True`。仅分数数组约占 `4 × n_ctx × 词表大小` 字节。词表 49,152、上下文 768 时约为 144 MiB。长上下文请优先用原生入口。示例只覆盖单请求文本贪心。没有附带模型权重。
+
+Hugging Face 的示例通过一个 mixin 给现有模型增加 `generate_l1`，保留原来的 `generate`。它只在当前调用范围里提供候选。使用的是 [4.46.3 的候选接口](https://github.com/huggingface/transformers/blob/v4.46.3/src/transformers/generation/utils.py)。该入口属于内部 API，换版本要重新核对。当前入口限单条无填充文本、CPU、贪心、动态缓存及标准解码器。快速试用见 [Pythia 脚本](checks/check_transformers.py)。
+
+```python
+from transformers import GPTNeoXForCausalLM
+from l1_portable.transformers import L1GenerationMixin
+
+class WithLookup(L1GenerationMixin, GPTNeoXForCausalLM):
+    pass
+
+# local_path 是本地已核对的 Pythia 模型，ids 是其 tokenizer 生成的 [1, length] 张量。
+model = WithLookup.from_pretrained(local_path, local_files_only=True,
+                                   use_safetensors=True, attn_implementation="eager").eval()
+tokens, stats = model.generate_l1(ids, max_new_tokens=64, max_k=7)
+```
+
+头文件独立于 Python。C++17 编译示例为 `c++ -std=c++17 -O2 -Iinclude tests/native.cpp -o l1-test`，然后运行 `./l1-test`。不要为测试加 `-DNDEBUG`。框架集成前确认同一请求的实际提交、取消和状态恢复方式。
+
+## 适用范围
+
+项目使用合成材料演示，附带可复算的原始计时。服务端接入只在注明的构建和模型上做过验证。上游代码的许可见 [llama.cpp 的 MIT 许可证](patches/llama.cpp-LICENSE.txt)。DraftSpan 新增代码的对外许可尚未指定。

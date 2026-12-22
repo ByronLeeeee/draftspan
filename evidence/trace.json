@@ -1,0 +1,52 @@
+{
+  "copy": {
+    "widths": {
+      "7": 3,
+      "15": 6,
+      "31": 4,
+      "63": 1
+    },
+    "nearby": 0,
+    "proposed": 298,
+    "accepted": 294
+  },
+  "copy_long": {
+    "widths": {},
+    "nearby": 0,
+    "proposed": 0,
+    "accepted": 0
+  },
+  "prefix": {
+    "widths": {
+      "7": 3,
+      "15": 4,
+      "31": 3,
+      "63": 2
+    },
+    "nearby": 0,
+    "proposed": 300,
+    "accepted": 300
+  },
+  "edit": {
+    "widths": {},
+    "nearby": 0,
+    "proposed": 0,
+    "accepted": 0
+  },
+  "gap": {
+    "widths": {
+      "7": 3,
+      "15": 4,
+      "31": 3
+    },
+    "nearby": 0,
+    "proposed": 174,
+    "accepted": 174
+  },
+  "open": {
+    "widths": {},
+    "nearby": 0,
+    "proposed": 0,
+    "accepted": 0
+  }
+}
