@@ -1,11 +1,33 @@
 # DraftSpan
 
-[中文](README.md) · [Results](RESULTS.md) · [Measurements](evidence/) · [Releases](https://github.com/ByronLeeeee/draftspan/releases)
+[中文](README.md) · [Results](RESULTS.md) · [Measurements](evidence/) · [MIT license](LICENSE) · [Releases](https://github.com/ByronLeeeee/draftspan/releases)
 
 DraftSpan provides two independent tools for document workloads.
 
 - A request-local lookup proposes tokens from the original prompt, finds the source again after an edit, and limits draft length using previous acceptances and the verifier's position budget. The host model verifies every proposal.
 - A client compares four ways of asking independent questions about the same material. Its purpose is to reduce the cost of processing a shared input prefix.
+
+## RTX 6000D results
+
+On a single **NVIDIA RTX 6000D** running **Qwen4-35B-A3B**, long document copying gained **51.0%** in decode speed for one request and **108.5%** in aggregate throughput for two concurrent requests. Eight questions about the same 32K input finished in **1.72 seconds**, down from **5.64 seconds**.
+
+These measurements come from the **NInfer prototype**. The baseline already used prompt lookup, nearby matching and MTP. The combined configuration allowed longer drafts after sustained matches, shared verification capacity across the batch and coordinated requests with a common prefix. The [portable llama.cpp results](#portable-cpu-results) below were measured separately on a CPU.
+
+| Workload | Paired batches | Baseline | Optimized | Change |
+| --- | ---: | ---: | ---: | ---: |
+| Copy, equal output budget reached | 5/11 | 3,109 tok/s | 4,693 tok/s | **+51.0%** |
+| Edit, two insertions | 54/54 | 2,633 tok/s | 3,323 tok/s | **+26.2%** |
+| 2 concurrent copies | 6/6 | 2,917 tok/s | 6,083 tok/s | **+108.5%** |
+| 4 concurrent copies | 6/6 | 4,521 tok/s | 8,153 tok/s | **+80.3%** |
+| 4 concurrent edits | 8/8 | 3,701 tok/s | 5,162 tok/s | **+39.5%** |
+| 8 concurrent edits | 8/8 | 3,769 tok/s | 5,038 tok/s | **+33.7%** |
+| 4 edits plus 4 questions | 8/8 | 1,787 tok/s | 2,188 tok/s | **+22.4%** |
+| Shared 32K input, first 8 questions, batch time | 4/4 | 5.641 s | 1.715 s | **−69.6%** |
+| Same 8 questions, time to first token | 4/4 | 4.462 s | 1.084 s | **−75.7%** |
+
+Single requests use decode rate. Concurrent requests use total output divided by batch wall time, including queueing and prefill. The last two rows show mean times. Both builds reached the same cap in 5 of 11 copy pairs, totaling 32,768 output tokens per build in that subset. All 54 edit pairs had equal output lengths. Decode rates fell by 1.0% for general chat and 1.4% for open analysis. These tests measured performance only.
+
+Across both runs, each build served 1,267 synthetic requests in 463 paired batches. See the [aggregate CSV](evidence/rtx6000d.csv) and [methods and ablation in Chinese](RESULTS.md#rtx-6000d).
 
 ## Quick start
 
@@ -57,10 +79,12 @@ The new option defaults to zero, preserving stock lookup. A positive budget enab
 
 For a custom verifier, see [the C++ header](include/l1_lookup.hpp) and [standalone tests](tests/native.cpp). Allocate one lookup per active sequence. Call `begin` for each new request, `accept` after verification and `end` on release. Count physical padding against capacity. Other examples cover [llama-cpp-python 0.3.16](examples/llama_lookup.py) and a [Transformers 4.46.3 CPU adapter](checks/check_transformers.py) for single greedy requests. The latter uses a version-specific internal hook.
 
-## What the tests showed
+## Portable CPU results
 
 Tests used SmolLM2 135M Q8_0 on a Windows CPU. On one 320-token continuation with the opening supplied, median time decreased from 4.963 s without drafts to 2.768 s with DraftSpan. Default lookup took 2.972 s. Stock lookup configured with N=8 and K up to 63 led at 2.531 s. Evaluate tuned native lookup before adopting an engine patch.
 
 For four questions about one input, serial requests cut median batch time by 43.6% at 16 tokens per answer. At a fixed 128 tokens per answer they took 8.9% longer despite the same cache hit count. Compare on your actual output lengths. See the [raw runs](evidence/) and [reproduction commands](REPRODUCE.md).
 
-The [upstream MIT notice](patches/llama.cpp-LICENSE.txt) covers llama.cpp. No redistribution license has been selected for the new DraftSpan code.
+## License
+
+DraftSpan uses the [MIT license](LICENSE). The [original llama.cpp MIT notice](patches/llama.cpp-LICENSE.txt) accompanies the patch.

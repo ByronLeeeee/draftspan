@@ -1,5 +1,7 @@
 # 复测步骤
 
+本页复测公开的可移植版。RTX 6000D 上的 NInfer 原型另有[测量说明](RESULTS.md#rtx-6000d)和[汇总数据](evidence/rtx6000d.csv)。
+
 ## 文件与环境
 
 1. 克隆仓库或解压源代码包后，在根目录运行命令。Windows 推荐 Python 3.11，基准脚本用到 hashlib.file_digest。客户端和策略核心可用 Python 3.10 及以上。用 `python -B -m unittest discover -s tests -v` 运行单元和本机回环测试。没有 NumPy 时会跳过可选回调测试。

@@ -1,10 +1,12 @@
 [build-system]
-requires = ["setuptools>=61", "wheel"]
+requires = ["setuptools>=77.0.3", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "draftspan"
-version = "0.1.0"
+version = "0.1.1"
+license = "MIT"
+license-files = ["LICENSE"]
 description = "Request-local prompt drafts and bounded, explicit shared-prefix fan-out"
 readme = "README.md"
 requires-python = ">=3.10"
