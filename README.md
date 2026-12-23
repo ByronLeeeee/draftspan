@@ -15,6 +15,27 @@ On a Colab A100, Edit reached **3.28× native 8/63 throughput** on three explici
 
 ## RTX 6000D results
 
+### Regular edits (v5) on NInfer
+
+**Repeated clause edits gained 79.7% and 80.7%** in two comparisons on one RTX 6000D. The [C++17 policy](include/regular_edits.hpp) looks for a Chinese bulk instruction, repeated rows and regular gaps between rejected drafts. It predicts the next edit, adjusts the window using observed verification time and looks for a unique suffix to resume copying.
+
+A is the previous NInfer deployment with Edit and MTP. B adds v5. Both ran Qwen4-35B-A3B. Rates are tok/s for single requests or total tok/s for concurrent batches.
+
+| Task | Initial A → B | Change | Repeat A → B | Change |
+| --- | ---: | ---: | ---: | ---: |
+| Repeated clause edits | 955.1 → 1,716.2 | +79.7% | 951.4 → 1,718.9 | +80.7% |
+| Inventory row replacement | 765.6 → 1,162.7 | +51.9% | 766.3 → 1,161.7 | +51.6% |
+| Verbatim copy | 4,908.6 → 4,932.7 | +0.5% | 4,901.2 → 4,930.7 | +0.6% |
+| Same rewrite prompt ×4 | 4,161.4 → 3,231.7 | -22.3% | 3,560.1 → 4,092.3 | +14.9% |
+| Four different rewrites | 2,471.1 → 2,503.7 | +1.3% | 2,770.7 → 2,417.4 | -12.8% |
+| 8 edits | 6,640.2 → 6,506.2 | -2.0% | 6,424.6 → 6,783.2 | +5.6% |
+| 8 questions | 1,334.9 → 1,354.2 | +1.4% | 1,308.9 → 1,336.3 | +2.1% |
+| 4 edits + 4 questions | 2,718.2 → 2,707.5 | -0.4% | 2,771.3 → 2,758.4 | -0.5% |
+
+Free rewrites varied even when the policy stayed inactive. The four different rewrites slowed by 12.8% in the repeat. Both comparisons shared the host with other work. These figures measure the integrated NInfer build. The portable header is opt-in and the llama.cpp patches retain their existing behavior.
+
+[Results and limitations](RESULTS.md#regular-edits-v5) · [Integration and workloads](REPRODUCE.md#regular-edits-v5) · [Aggregate CSV](evidence/rtx6000d-v5.csv)
+
 ### DraftSpan Edit vs. the NInfer production baseline
 
 On one RTX 6000D, **changing the city, party label and freight charge together reached 4.33× the baseline decode rate**. Both runs returned the same 831-token text. End-to-end time fell from **1.048 s to 0.275 s**. Eight concurrent edits gained **32.6%** in aggregate throughput.

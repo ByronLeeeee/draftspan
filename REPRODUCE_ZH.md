@@ -2,6 +2,26 @@
 
 [English](REPRODUCE.md) · [项目首页](README_ZH.md)
 
+<a id="regular-edits-v5"></a>
+
+## 规律修改策略（第五版）
+
+用 Python 3.10 或更新版本运行[合成负载生成器](examples/regular_workloads.py)。每行 JSONL 是一批兼容 OpenAI Chat 的请求体。同一批并发发送，全部完成后再发下一批。排除两次预热，按 A、B、B、A 顺序运行，关闭前缀复用。参见[统计口径](RESULTS_ZH.md#regular-edits-v5)和[汇总 CSV](evidence/rtx6000d-v5.csv)。精确回放引擎还需要私有 NInfer 构建和日志。
+
+```sh
+python examples/regular_workloads.py > workloads.jsonl
+cmake -S tests -B build/native -DCMAKE_BUILD_TYPE=Debug
+cmake --build build/native --config Debug
+ctest --test-dir build/native -C Debug --output-on-failure
+```
+
+[C++17 头文件](include/regular_edits.hpp)可独立接入。源码和执行字符集使用 UTF-8。调用示例见[原生测试](tests/regular_edits.cpp)。
+
+1. 每个文本请求新建一个 `l1_portable::RegularEdits`，传入最近一轮用户消息前 768 个 token 解码后的文本，包含 `user\n` 前缀。释放、取消或上下文移动后丢弃。首行需命中支持的中文批量范围和修改动作。分类器最多检查 16 行正文，取带换行结尾且长度至少 24 字节的行，要求至少六行相似且占样本三分之二以上。其他语言、文末指令或不规则排版可能漏检。
+2. 单路复制验证完成后调用 `observe(pos, k, used, elapsed_us)`，传入本轮开始前的输出长度、草稿长度、接受的草稿数及提议开始到提交回调的主机耗时。根据连续两次相近的拒绝间距预测下一处边界，无需额外 GPU 同步。
+3. 稳定复制后调用 `choose(count, maximum)`，从 7、15、31、63 中按已有计时选窗。调用方核对计算图和位置预算，选中宽度不可用时沿用原提议。
+4. 复制中断后调用 `recover(source, output, miss, center, grant, fallback)`，依次传入原文与输出 token 数组、最近失配时的输出位置、预计原文游标、允许的草稿数及常规后缀命中长度。在 96 或 1,536 个 token 半径内找到唯一匹配时可恢复复制。`generate` 交给普通生成或 MTP，`normal` 沿用后端策略。每轮只验证一条路径，按实际接受长度提交状态。混批沿用原策略。
+
 ## DraftSpan Edit 实验
 
 在 Colab A100 上，同开双 token MTP，三项明确替换的解码速度为原生 8/63 的 **3.28 倍**（419.5 对 127.8 tok/s）。六组两轮均生成同一串 966 个 token。自由措辞和纯复制没有同样收益。实验代码单独提供，稳定补丁保持原有行为。

@@ -2,6 +2,26 @@
 
 [简体中文](REPRODUCE_ZH.md) · [Overview](README.md) · [Results](RESULTS.md)
 
+<a id="regular-edits-v5"></a>
+
+## Regular edits (v5)
+
+Generate the [synthetic workload](examples/regular_workloads.py) with Python 3.10 or newer. Each JSONL line describes a batch of OpenAI-compatible chat request bodies. Send the requests in each batch concurrently, wait for all responses before the next batch and exclude both warmups. Run A, B, B, A with prefix reuse off. See [rates and controls](RESULTS.md#regular-edits-v5) and the [CSV](evidence/rtx6000d-v5.csv). The private NInfer build and logs are required for exact engine replay.
+
+```sh
+python examples/regular_workloads.py > workloads.jsonl
+cmake -S tests -B build/native -DCMAKE_BUILD_TYPE=Debug
+cmake --build build/native --config Debug
+ctest --test-dir build/native -C Debug --output-on-failure
+```
+
+The [C++17 header](include/regular_edits.hpp) exposes the policy independently of the target runtime. Compile with UTF-8 source and execution character sets. [Native tests](tests/regular_edits.cpp) show the calls.
+
+1. Create one `l1_portable::RegularEdits` per text request from the first 768 decoded tokens of the latest user turn, including the literal `user\n` prefix. Destroy it on release, cancellation or context shift. The first line must contain a supported Chinese operation and scope. The classifier inspects up to 16 complete body lines of at least 24 bytes, looking for six or more similar lines covering at least two thirds of the sample. Other languages, trailing instructions and irregular layouts may miss the gate.
+2. After a successful single-lane copy verification, call `observe(pos, k, used, elapsed_us)`. Count output tokens before the round and accepted draft tokens only. Measure host time from proposal start to the commit callback. A pair of similar rejection intervals predicts the next boundary. No extra GPU synchronization is needed.
+3. After sustained copying, use `choose(count, maximum)` to select a measured width among 7, 15, 31 and 63. Check the returned width against the current graph and position budget. Retain the host proposal if the selected width is unavailable.
+4. After a miss call `recover(source, output, miss, center, grant, fallback)` with token arrays, the output position of the last miss, projected source cursor, allowed draft count and ordinary suffix match length. A unique match within 96 or 1,536 tokens can resume copying. On `generate` use normal generation or MTP. On `normal` keep the host policy. Verify one proposal and commit only accepted state. Mixed batches keep the host policy.
+
 ## DraftSpan Edit experiment
 
 On a Colab A100, Edit reached **3.28× native 8/63 throughput** on three explicit substitutions with two-token MTP enabled in both modes (419.5 vs 127.8 tok/s). All six configurations generated the same 966 tokens on both passes. Free-form edits and copying did not show the same benefit. The experimental overlay is separate from the stable patch.

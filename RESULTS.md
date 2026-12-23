@@ -8,6 +8,33 @@ On a Colab A100, Edit reached **3.28× native 8/63 throughput** on three explici
 
 [Six-way results](experiments/a100/RESULTS.md) · [Build and reproduce](experiments/a100/README.md) · [Colab](https://colab.research.google.com/github/ByronLeeeee/draftspan/blob/main/experiments/a100/policy.ipynb)
 
+<a id="regular-edits-v5"></a>
+
+## Regular edits (v5)
+
+On December 23, 2026, we ran two series on a single RTX 6000D with Qwen4-35B-A3B. A used the prior NInfer build with lookup, nearby recovery, Edit and MTP. B added the regular edit policy. Both used CUDA Graphs, NVFP4 KV and a host-resident NF4 lookup table. Prefix reuse was off. We restarted the engine in A1, B1, B2, A2 order per series. Each run had two warmups followed by 33 timed batches (89 requests). The two series total 712 timed requests.
+
+| Task | Initial A → B | Change | Repeat A → B | Change |
+| --- | ---: | ---: | ---: | ---: |
+| Repeated clause edits | 955.1 → 1,716.2 | +79.7% | 951.4 → 1,718.9 | +80.7% |
+| Inventory row replacement | 765.6 → 1,162.7 | +51.9% | 766.3 → 1,161.7 | +51.6% |
+| Verbatim copy | 4,908.6 → 4,932.7 | +0.5% | 4,901.2 → 4,930.7 | +0.6% |
+| Same rewrite prompt ×4 | 4,161.4 → 3,231.7 | -22.3% | 3,560.1 → 4,092.3 | +14.9% |
+| Four different rewrites | 2,471.1 → 2,503.7 | +1.3% | 2,770.7 → 2,417.4 | -12.8% |
+| All eight rewrites | 3,092.0 → 2,773.8 | -10.3% | 3,099.3 → 3,026.8 | -2.3% |
+| Single question | 397.5 → 395.8 | -0.4% | 398.5 → 409.0 | +2.6% |
+| 8 edits | 6,640.2 → 6,506.2 | -2.0% | 6,424.6 → 6,783.2 | +5.6% |
+| 8 questions | 1,334.9 → 1,354.2 | +1.4% | 1,308.9 → 1,336.3 | +2.1% |
+| 4 edits + 4 questions | 2,718.2 → 2,707.5 | -0.4% | 2,771.3 → 2,758.4 | -0.5% |
+
+Each cell shows the arithmetic mean of two run rates. For a single-stream group, divide the sum of output tokens minus one per response by total decode seconds. For concurrent groups, divide all output tokens by total batch wall time including prefill. Changes use unrounded rates. The eight-rewrite group includes four repeats of one prompt and four other prompts. Its rows overlap. The [CSV](evidence/rtx6000d-v5.csv) includes run rates and matching response counts.
+
+The policy activated on three tasks over 64 clauses (append a tax label, change freight charges, add a dash) and on 40 inventory rows. Dense outputs matched between builds on 6/6 initial and 5/6 repeat requests. A match checks equality only. One deployment smoke request produced 57 tax labels across 64 clauses, as requested from clause 8 onward. That check is excluded from the comparisons.
+
+Both runs shared the host with unrelated work. A deployment overlapped the initial series. During the repeat, average host CPU usage by run was 18.3%, 14.8%, 7.7% and 6.2%. On the repeated rewrite prompt, B needed 185 and 190 verification rounds on two initial requests. A later needed 185 on one repeat request. The gate remained inactive on rewrites and concurrent controls. Outputs differed on all rewrite pairs. These short runs cannot isolate the cause of the variation or establish a general concurrency gain.
+
+[Workload generator and integration](REPRODUCE.md#regular-edits-v5)
+
 ## RTX 6000D
 
 Long runs of copied text benefited from wider drafts. When several questions shared one document, reusing the prefill reduced waiting time. These measurements cover the NInfer prototype. The [portable implementation](#portable-cpu-results) was tested separately on a CPU.
