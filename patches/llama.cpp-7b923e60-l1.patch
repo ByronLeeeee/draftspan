@@ -1,0 +1,356 @@
+diff --git a/common/common.h b/common/common.h
+--- a/common/common.h
++++ b/common/common.h
+@@ -411,6 +411,7 @@
+ 
+     common_params_speculative_ngram_mod ngram_mod;
+     common_params_speculative_ngram_map ngram_simple;
++    uint32_t l1_positions = 0; // positive: opt in to request-local prompt drafting
+     common_params_speculative_ngram_map ngram_map_k;
+     common_params_speculative_ngram_map ngram_map_k4v;
+ 
+diff --git a/common/arg.cpp b/common/arg.cpp
+--- a/common/arg.cpp
++++ b/common/arg.cpp
+@@ -4547,6 +4547,16 @@
+     ).set_spec().set_examples({LLAMA_EXAMPLE_SPECULATIVE, LLAMA_EXAMPLE_SERVER, LLAMA_EXAMPLE_CLI}));
+ 
+     add_opt(common_arg(
++        {"--spec-l1-positions"}, "N",
++        "per-round L1 position budget for ngram-simple (0 = stock; positive = fixed 8-ID entry, adaptive K <= min(size-m,63))",
++        [](common_params & params, int value) {
++            if (value < 0 || value > 1048576) {
++                throw std::invalid_argument("L1 position budget must be in 0..1048576");
++            }
++            params.speculative.l1_positions = static_cast<uint32_t>(value);
++        }
++    ).set_spec().set_examples({LLAMA_EXAMPLE_SERVER}));
++    add_opt(common_arg(
+         {"--spec-ngram-simple-size-n"}, "N",
+         string_format("ngram size N for ngram-simple speculative decoding, length of lookup n-gram (default: %d)", params.speculative.ngram_simple.size_n),
+         [](common_params & params, int value) {
+diff --git a/common/speculative.h b/common/speculative.h
+--- a/common/speculative.h
++++ b/common/speculative.h
+@@ -85,6 +85,7 @@
+ 
+ // optionally call once at the beginning of a new generation
+ void common_speculative_begin(common_speculative * spec, llama_seq_id seq_id, const llama_tokens & prompt);
++void common_speculative_end_sequence(common_speculative * spec, llama_seq_id seq_id);
+ 
+ // process the batch and update the internal state of the speculative context
+ bool common_speculative_process(common_speculative * spec, const common_batch & batch);
+diff --git a/common/speculative.cpp b/common/speculative.cpp
+--- a/common/speculative.cpp
++++ b/common/speculative.cpp
+@@ -1,4 +1,5 @@
+ #include "speculative.h"
++#include "l1_lookup.hpp"
+ 
+ #include "common.h"
+ #include "ggml.h"
+@@ -206,6 +207,7 @@
+     virtual ~common_speculative_impl() = default;
+ 
+     virtual void begin(llama_seq_id seq_id, const llama_tokens & prompt) = 0;
++    virtual void end_sequence(llama_seq_id /*seq_id*/) {}
+ 
+     virtual bool process(const common_batch & batch) = 0;
+ 
+@@ -2517,6 +2519,8 @@
+ 
+     // shared across all sequences
+     common_ngram_simple_config config;
++    const uint32_t l1_positions;
++    std::vector<l1_portable::Lookup> lookups;
+ 
+     common_speculative_impl_ngram_simple(
+             const common_params_speculative & params, uint32_t n_seq,
+@@ -2524,14 +2528,20 @@
+         : common_speculative_impl(COMMON_SPECULATIVE_TYPE_NGRAM_SIMPLE, n_seq, params.ngram_simple.size_m)
+         , params(params.ngram_simple)
+         , config(config)
++        , l1_positions(params.l1_positions)
++        , lookups(l1_positions ? n_seq : 0)
+     {
+         SPC_TRC("%s", "adding speculative implementation 'ngram-simple'\n");
+         SPC_TRC("- size_n=%d, size_m=%d, min_hits=%d\n",
+                 this->params.size_n, this->params.size_m, this->params.min_hits);
+     }
+ 
+-    void begin(llama_seq_id /*seq_id*/, const llama_tokens & /*prompt*/) override {
+-        // noop
++    void begin(llama_seq_id seq_id, const llama_tokens & prompt) override {
++        if (l1_positions) lookups[seq_id].begin(prompt.size());
++    }
++
++    void end_sequence(llama_seq_id seq_id) override {
++        if (l1_positions) lookups[seq_id].end();
+     }
+ 
+     bool process(const common_batch & /*batch*/) override {
+@@ -2541,6 +2551,10 @@
+ 
+     void draft(common_speculative_draft_params_vec & dparams) override {
+         assert(dparams.size() == n_seq);
++        uint32_t rows = 0;
++        if (l1_positions) {
++            for (const auto & dp : dparams) rows += dp.drafting ? 1u : 0u;
++        }
+ 
+         for (llama_seq_id seq_id = 0; seq_id < (llama_seq_id) n_seq; ++seq_id) {
+             auto & dp = dparams[seq_id];
+@@ -2548,12 +2562,29 @@
+                 continue;
+             }
+ 
+-            *dp.result = common_ngram_simple_draft(config, *dp.prompt, dp.id_last);
+-        }
+-    }
+-
+-    void accept(llama_seq_id /*seq_id*/, uint16_t /*n_accepted*/, bool /*is_other*/) override {
+-        // noop
++            if (!l1_positions) {
++                *dp.result = common_ngram_simple_draft(config, *dp.prompt, dp.id_last);
++                continue;
++            }
++            // A miss leaves the result empty for the next configured drafter.
++            if (!dp.prompt || dp.pos0 < 0 || size_t(dp.pos0) != dp.prompt->size()) {
++                lookups[seq_id].end();
++                continue;
++            }
++            if (params.size_m == 0) continue;
++            const uint32_t grant = dp.n_max < 0 ? params.size_m :
++                std::min<uint32_t>(params.size_m, uint32_t(dp.n_max));
++            const auto hit = lookups[seq_id].next(*dp.prompt, dp.id_last, grant, {rows, l1_positions, 0});
++            if (hit.length) {
++                const auto it = dp.prompt->begin() + hit.offset;
++                dp.result->assign(it, it + hit.length);
++                SPC_DBG("L1 draft k=%u nearby=%d rows=%u\n", hit.length, int(hit.nearby), rows);
++            }
++        }
++    }
++
++    void accept(llama_seq_id seq_id, uint16_t n_accepted, bool is_other) override {
++        if (l1_positions) lookups[seq_id].accept(is_other ? 0 : n_accepted);
+     }
+ };
+ 
+@@ -3595,6 +3626,12 @@
+     return spec->dparams[seq_id];
+ }
+ 
++void common_speculative_end_sequence(common_speculative * spec, llama_seq_id seq_id) {
++    if (spec) {
++        for (auto & impl : spec->impls) impl->end_sequence(seq_id);
++    }
++}
++
+ void common_speculative_begin(common_speculative * spec, llama_seq_id seq_id, const llama_tokens & prompt) {
+     if (spec == nullptr) {
+         return;
+diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -745,6 +745,7 @@
+ 
+             reset();
+ 
++            common_speculative_end_sequence(spec, id);
+             callback_on_release(id);
+         }
+     }
+diff --git a/common/l1_lookup.hpp b/common/l1_lookup.hpp
+new file mode 100644
+--- /dev/null
++++ b/common/l1_lookup.hpp
+@@ -0,0 +1,189 @@
++#pragma once
++
++// Independent text-token proposer. The caller owns all source and output IDs.
++// One Lookup per sequence. Call begin() on EVERY new request and end() on
++// release/cancel. No logits, KV, sampler, model or runtime dependency.
++#include <algorithm>
++#include <cstddef>
++#include <cstdint>
++#include <limits>
++#include <vector>
++
++namespace l1_portable {
++
++struct Width {
++    std::uint32_t k;
++    std::uint32_t slots;   // includes anchors and padding
++};
++
++struct Capacity {
++    std::uint32_t rows;
++    std::uint32_t positions;
++    std::uint32_t other_positions;
++
++    std::uint32_t fit(std::uint32_t ceiling, const Width * widths, std::size_t n) const {
++        if (!rows || other_positions >= positions || !widths) return 0;
++        const auto room = (positions - other_positions) / rows;
++        std::uint32_t result = 0;
++        for (std::size_t i = 0; i < n; ++i) {
++            const auto & w = widths[i];
++            if (w.k <= 63 && w.k <= ceiling && w.slots >= w.k && w.slots <= room) {
++                result = std::max(result, w.k);
++            }
++        }
++        return result;
++    }
++};
++
++inline std::uint32_t ceiling(std::size_t generated, unsigned streak, std::size_t left, bool near_hit) {
++    if (generated < 4) return 0;
++    if (near_hit) return 7;
++    if (generated < 8) return 0;
++    if (generated >= 192 && streak >= 5 && left >= 80) return 63;
++    if (generated >= 96 && streak >= 3 && left >= 48) return 31;
++    if (generated >= 32 && streak >= 2) return 15;
++    return 7;
++}
++
++struct Proposal {
++    std::size_t offset;
++    std::uint32_t length;
++    bool nearby;
++};
++
++class Lookup {
++    static constexpr std::size_t radius = 64;
++    std::size_t source_size = 0;
++    std::size_t generated = 0;
++    std::size_t confirmed_end = 0;
++    std::size_t confirmed_count = 0;
++    unsigned streak = 0;
++    Proposal pending = {};
++    bool continues = false;
++    std::vector<std::uint32_t> heads, previous;
++
++    template<class Read>
++    static std::uint32_t bucket(const Read & at, std::size_t end) {
++        std::uint32_t v = 0;
++        for (auto i = end - 8; i < end; ++i)
++            v = (v * 65599u) ^ static_cast<std::uint32_t>(at(i));
++        return (v ^ (v >> 16)) & 65535u;
++    }
++
++public:
++    void begin(std::size_t source_tokens) {
++        end();
++        if (source_tokens <= (std::numeric_limits<std::uint32_t>::max)()) {
++            source_size = source_tokens;
++        }
++    }
++
++    void end() {
++        *this = Lookup{};
++    }
++
++    // Called after the backend verifies ONE proposal. The count excludes
++    // the target replacement or bonus. Pass zero if another drafter won.
++    void accept(std::size_t n) {
++        if (n && n <= pending.length) {
++            confirmed_end = pending.offset + n;
++            confirmed_count = generated + n;
++            streak = n == pending.length ? (continues ? std::min(streak + 1, 6u) : 1u) : 0u;
++        } else {
++            streak = 0;
++        }
++        pending = {};
++    }
++
++    // prefix = immutable prompt then committed output except last.
++    // last = most recent target token.  grant = backend's remaining K.
++    // A zero-length result is an ordinary miss, never a forced token.
++    template<class Tokens, class Token>
++    Proposal next(const Tokens & prefix, Token last, std::uint32_t grant, Capacity cap,
++                  const Width * widths, std::size_t n_widths) {
++        const auto size = prefix.size();
++        if (source_size < 8 || size < source_size ||
++            (generated && size - source_size + 1 <= generated)) {
++            end(); // Context shift, replay or stale request: fail closed.
++            return {};
++        }
++        if (pending.length) accept(0);
++        generated = size - source_size + 1;
++        if (!cap.fit(grant, widths, n_widths) || generated < 8) return {};
++        const auto at = [&](std::size_t i) -> Token { return i == size ? last : prefix[i]; };
++        if (confirmed_count > generated) {
++            end();
++            return {};
++        }
++        const auto gap = generated - confirmed_count;
++        const bool tracking = confirmed_count && gap <= radius;
++        const std::size_t cursor = tracking ? confirmed_end + gap : 0;
++        const bool aligned = tracking && gap <= 1 && cursor <= source_size &&
++                             (!gap || at(cursor-1) == last);
++        if (!aligned) streak = 0;
++
++        std::size_t best = 0;
++        bool conflict = false;
++        Proposal winner = {};
++        auto consider = [&](std::size_t pos, bool nearby) {
++            if (pos >= source_size) return;
++            const auto limit = std::min(std::min(generated, pos), std::size_t(48));
++            std::size_t m = 0;
++            while (m < limit && at(pos-m-1) == at(size-m)) ++m;
++            if (m < (nearby ? 4u : 8u) || m < best) return;
++            const auto left = source_size - pos;
++            const auto bound = ceiling(generated, aligned && cursor == pos ? streak : 0u, left, nearby);
++            const auto k = cap.fit(std::min(grant, std::min(bound, std::uint32_t(left))),
++                                   widths, n_widths);
++            if (m > best) {
++                best = m;
++                conflict = false;
++                winner = {pos, k, nearby};
++            } else if (k != winner.length ||
++                       !std::equal(prefix.begin() + pos, prefix.begin() + pos + k,
++                                   prefix.begin() + winner.offset)) {
++                conflict = true;
++            }
++        };
++        if (aligned) consider(cursor, false);
++        if (!winner.length && tracking && generated >= 32) {
++            best = 0;
++            const auto lo = cursor > radius ? cursor - radius : std::size_t(4);
++            const auto hi = std::min(source_size, cursor + radius + 1);
++            for (auto pos = lo; pos < hi; ++pos) consider(pos, true);
++        }
++        if (!winner.length || conflict) {
++            best = 0;
++            conflict = false;
++            winner = {};
++            if (heads.empty()) {
++                heads.resize(65536, 0);
++                previous.resize(source_size, 0);
++                for (std::size_t end_pos = 8; end_pos < source_size; ++end_pos) {
++                    auto & head = heads[bucket(at, end_pos)];
++                    previous[end_pos] = head;
++                    head = static_cast<std::uint32_t>(end_pos);
++                }
++            }
++            auto pos = heads[bucket(at, size + 1)];
++            for (int i = 0; i < 128 && pos; ++i) {
++                consider(pos, false); // rechecks the exact IDs even on a hash hit
++                pos = previous[pos];
++            }
++        }
++        if (conflict || !winner.length) return {};
++        continues = aligned && winner.offset == cursor;
++        pending = winner;
++        return pending;
++    }
++
++    template<class Tokens, class Token>
++    Proposal next(const Tokens & prefix, Token last, std::uint32_t grant, Capacity cap) {
++        static constexpr Width one_anchor[] = {
++            {2, 3}, {4, 5}, {7, 8}, {15, 16}, {31, 32}, {63, 64}
++        };
++        return next(prefix, last, grant, cap, one_anchor, 6);
++    }
++};
++
++} // namespace l1_portable

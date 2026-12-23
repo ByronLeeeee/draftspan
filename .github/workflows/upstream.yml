@@ -1,0 +1,62 @@
+name: llama.cpp compatibility
+
+on:
+  push:
+    paths:
+      - 'patches/**'
+      - 'include/**'
+      - '.github/workflows/upstream.yml'
+  pull_request:
+    paths:
+      - 'patches/**'
+      - 'include/**'
+      - '.github/workflows/upstream.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ref: 7b923e60af99239b876f33c192b736623ab573cf
+            patch: 7b923e60
+          - ref: master
+            patch: 7b923e60
+          - ref: fe8156f789011f6ea0baf6917ea09f88b89d9554
+            patch: fe8156f78
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: ggml-org/llama.cpp
+          ref: ${{ matrix.ref }}
+          path: upstream
+          persist-credentials: false
+      - name: Apply patch and verify header
+        working-directory: upstream
+        run: |
+          git rev-parse HEAD
+          patch="../patches/llama.cpp-${{ matrix.patch }}-l1.patch"
+          git apply --check --whitespace=error "$patch"
+          git apply --whitespace=error "$patch"
+          git apply --reverse --check "$patch"
+          cmp common/l1_lookup.hpp ../include/l1_lookup.hpp
+      - name: Build the pinned release and check the server option
+        if: matrix.ref == '7b923e60af99239b876f33c192b736623ab573cf'
+        run: |
+          cmake -S upstream -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_FLAGS_RELEASE="-O0 -DNDEBUG" -DBUILD_SHARED_LIBS=OFF \
+            -DLLAMA_BUILD_SERVER=ON -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF \
+            -DLLAMA_BUILD_APP=OFF -DLLAMA_BUILD_UI=OFF -DLLAMA_OPENSSL=OFF \
+            -DGGML_CUDA=OFF -DGGML_NATIVE=OFF
+          cmake --build build --target llama-server --parallel 4
+          build/bin/llama-server --help > help.txt
+          grep -F -- '--spec-l1-positions' help.txt

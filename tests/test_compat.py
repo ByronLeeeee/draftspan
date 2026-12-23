@@ -101,13 +101,15 @@ class Compatibility(unittest.TestCase):
 class Portability(unittest.TestCase):
     def test_header_payload(self):
         root = Path(__file__).resolve().parents[1]
-        source = (root / "patches/llama.cpp-fe8156f78-l1.patch").resolve()
-        with tempfile.TemporaryDirectory() as tmp:
-            subprocess.run(["git", "init", "-q"], cwd=tmp, check=True)
-            subprocess.run(["git", "-c", "core.autocrlf=false", "apply",
-                            "--include=common/l1_lookup.hpp", str(source)], cwd=tmp, check=True)
-            self.assertEqual((Path(tmp) / "common/l1_lookup.hpp").read_bytes(),
-                             (root / "include/l1_lookup.hpp").read_bytes())
+        patches = sorted((root / "patches").glob("llama.cpp-*-l1.patch"))
+        self.assertTrue(patches)
+        for source in patches:
+            with self.subTest(patch=source.name), tempfile.TemporaryDirectory() as tmp:
+                subprocess.run(["git", "init", "-q"], cwd=tmp, check=True)
+                subprocess.run(["git", "-c", "core.autocrlf=false", "apply",
+                                "--include=common/l1_lookup.hpp", str(source)], cwd=tmp, check=True)
+                self.assertEqual((Path(tmp) / "common/l1_lookup.hpp").read_bytes(),
+                                 (root / "include/l1_lookup.hpp").read_bytes())
 
     def test_prompt_limit(self):
         with self.assertRaisesRegex(ValueError, "uint32"):
