@@ -64,7 +64,7 @@ python checks/summarize.py
 | 手上有什么 | 入口 | 能改变什么 |
 | --- | --- | --- |
 | 兼容 OpenAI Chat Completions 的流式文本端点 | `draftspan` | 请求发出的时机，主要影响重复预填充 |
-| llama.cpp 源码 | [原生补丁](patches/llama.cpp-fe8156f78-l1.patch) | 服务端用原文提议草稿，沿用原生验证 |
+| llama.cpp 源码 | [原生补丁](patches/llama.cpp-7b923e60-l1.patch) | 服务端用原文提议草稿，沿用原生验证 |
 | Hugging Face Transformers 4.46.3 | [候选适配](l1_portable/transformers.py) | 单条 CPU 文本，调用框架的 assisted generation |
 | 小型 GGUF 和 llama-cpp-python | [Python 示例](examples/llama_lookup.py) | 单请求、短上下文、贪心生成 |
 | 其他自研后端 | [C++ 头文件](include/l1_lookup.hpp) 或 [Python 实现](l1_portable/draft.py) | 查找、局部恢复、窗口选择。KV 和调度由后端负责 |
@@ -107,18 +107,22 @@ draftspan-probe --base-url http://127.0.0.1:8080/v1 --model demo --rows 24 --rou
 
 ## 2. 使用独立的 llama.cpp 补丁
 
-先准备 [固定版本](https://github.com/ggml-org/llama.cpp/tree/fe8156f789011f6ea0baf6917ea09f88b89d9554) 的独立干净源码树。补丁自带头文件，打开功能只需增加一个参数。以下命令在源码树根目录执行，替换补丁和模型绝对路径。
+[新版补丁](patches/llama.cpp-7b923e60-l1.patch)适用于 v1.2.0，也已在 [master 快照](https://github.com/ggml-org/llama.cpp/commit/b580dc116e822c85138c7dfcfc396ec60645cb23)上检查。使用本页链接获取新版。DraftSpan v0.1.1 附件中的[旧补丁](patches/llama.cpp-fe8156f78-l1.patch)仅对应 `fe8156f78`，用于复现原 CPU 数据。两个补丁选一个。
+
+新版源码包含 [Qwen4 支持](https://github.com/ggml-org/llama.cpp/pull/33626)。本项目尚未在 llama.cpp 上实测 Qwen4 的 GPU 推理。
+
+先准备 [llama.cpp v1.2.0](https://github.com/ggml-org/llama.cpp/tree/7b923e60af99239b876f33c192b736623ab573cf) 的独立干净源码树。补丁自带头文件，打开功能只需增加一个参数。以下命令在源码树根目录执行，替换补丁和模型绝对路径。
 
 ```sh
 git rev-parse HEAD
-git apply --check /path/to/llama.cpp-fe8156f78-l1.patch
-git apply /path/to/llama.cpp-fe8156f78-l1.patch
+git apply --check /path/to/llama.cpp-7b923e60-l1.patch
+git apply /path/to/llama.cpp-7b923e60-l1.patch
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DLLAMA_BUILD_UI=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_APP=OFF
 cmake --build build --config Release --target llama-server --parallel 2
 build/bin/llama-server -m /path/to/model.gguf --alias demo --host 127.0.0.1 --port 8080 -np 1 --spec-type ngram-simple --spec-ngram-simple-size-n 8 --spec-ngram-simple-size-m 15 --spec-l1-positions 16
 ```
 
-Windows 的 Visual Studio 生成器一般把程序放在 `build/bin/Release/llama-server.exe`。使用静态库编译的实测参数见 [复测步骤](REPRODUCE_ZH.md)。本机只验证了固定版本 Windows CPU。其他提交建议人工比对接口后重新生成差异。使用标准 Git LF 行尾可避免行尾冲突。
+Windows 的 Visual Studio 生成器一般把程序放在 `build/bin/Release/llama-server.exe`。使用静态库编译的实测参数见 [复测步骤](REPRODUCE_ZH.md)。其他提交建议人工比对接口后重新生成差异。使用标准 Git LF 行尾可避免行尾冲突。
 
 正数 `--spec-l1-positions` 配合 `--spec-type ngram-simple` 启用移植策略。入口固定比较 8 个 token ID，附近恢复最短 4 个。`size-m` 是单条草稿的上限。程序按当前参与 L1 的序列数分摊位置预算，每行预留一个锚点。它是本提议器的额外限额，真实 KV、输出预算和批次资源仍由 llama.cpp 管理。省略新参数或设为 0 会运行原来的 ngram-simple。连同 `--spec-type` 及相关参数一起省略即可对照普通解码。清洁工作树可用 `git apply --reverse --check` 后再反向应用，重新编译还原。
 

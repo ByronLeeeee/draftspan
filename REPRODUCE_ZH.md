@@ -4,11 +4,21 @@
 
 本页复测公开的可移植版。RTX 6000D 上的 NInfer 原型另有[测量说明](RESULTS_ZH.md#rtx-6000d)和[汇总数据](evidence/rtx6000d.csv)。
 
+原始 CPU 数据请用 [fe8156f78 补丁](patches/llama.cpp-fe8156f78-l1.patch)复测。新版接入请用 [v1.2.0 补丁](patches/llama.cpp-7b923e60-l1.patch)。
+
+## 新版兼容性检查
+
+[上游兼容性 CI](https://github.com/ByronLeeeee/draftspan/actions/runs/51223151700) 在 Linux 上将新版补丁应用到 v1.2.0 原始源码，编译 `llama-server` 并检查 `--spec-l1-positions`。主线和旧版的 CI 任务检查应用、反向应用与头文件一致性。修改补丁、头文件或该工作流时自动运行，也可手动触发。
+
+另在 Windows CPU 上用 [b580dc11](https://github.com/ggml-org/llama.cpp/commit/b580dc116e822c85138c7dfcfc396ec60645cb23) 和下文的 SmolLM2 模型运行集成检查。普通解码、原生 8/63 和 DraftSpan 在续写、开放问答、数字复制和带标记续写四个用例上的输出流逐组一致。运行 `python checks/exercise_native.py --server /path/to/llama-server --out exercise-master.json` 可复测两项诊断。本次强制插入两处后附近恢复两次，四路混批占用峰值为 32 个位置，预算为 32。
+
+本机 CMake 4.3 采用 `-DCMAKE_UNITY_BUILD_RELOCATABLE=ON` 处理中文路径。MSVC 19.35 在上游 `common/peg-parser.h` 触发 C1001，测试副本将 `through(content, { { delimiter } })` 改写为 `through(content, std::initializer_list<common_peg_until_branch>{common_peg_until_branch{delimiter}})`。这处本地编译器兼容改动不在补丁内。以下计时复现步骤沿用旧版本。
+
 ## 文件与环境
 
 1. 克隆仓库或解压源代码包后，在根目录运行命令。Windows 推荐 Python 3.11，基准脚本用到 hashlib.file_digest。客户端和策略核心可用 Python 3.10 及以上。用 `python -B -m unittest discover -s tests -v` 运行单元和本机回环测试。没有 NumPy 时会跳过可选回调测试。
 2. 先阅读 [SmolLM2 135M Instruct GGUF 的说明](https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/blob/main/SmolLM2-135M-Instruct-Q8_0.gguf)。`python checks/fetch_model.py` 只向公开的 Hugging Face 地址请求一个 144,811,360 字节的模型文件，完成前核对 SHA-256。也可将同名已校验文件放在 checks/。其余基准离线运行。
-3. 保留独立、干净的 [llama.cpp fe8156f78](https://github.com/ggml-org/llama.cpp/tree/fe8156f789011f6ea0baf6917ea09f88b89d9554) 和一份打补丁的构建目录。应用方法见 [README](README_ZH.md)。请勿直接在现有服务目录内测试。上游提交全长为 `fe8156f789011f6ea0baf6917ea09f88b89d9554`。
+3. 保留独立、干净的 [llama.cpp fe8156f78](https://github.com/ggml-org/llama.cpp/tree/fe8156f789011f6ea0baf6917ea09f88b89d9554) 和一份打补丁的构建目录。请在这个提交上应用旧补丁。请勿直接在现有服务目录内测试。上游提交全长为 `fe8156f789011f6ea0baf6917ea09f88b89d9554`。
 
 本次补丁版使用下列 CMake 选项。Linux 可换本机生成器并指定 `-DCMAKE_BUILD_TYPE=Release`。GCC、Linux、CUDA 和其他芯片的表现要另测。
 

@@ -65,5 +65,5 @@ llama.cpp 示例补丁用该回调中参与草稿的行数，每行按 K+1 分�
 
 - [vLLM 的动态投机解码](https://docs.vllm.ai/en/latest/features/speculative_decoding/dynamic_speculative_decoding/)按并发分段选择 K。[Suffix Decoding](https://docs.vllm.ai/en/latest/features/speculative_decoding/suffix/)已有接受表现和批量相关的调节能力。移植时应先与这些内置方案比。
 - [vLLM 的前缀缓存](https://docs.vllm.ai/en/stable/features/automatic_prefix_caching/)主要减少预填充。[Anthropic 的缓存说明](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)解释了为什么首条开始输出之后再放行有时有用。实际 API 还需使用对应供应商规定的缓存标记和接口。
-- [llama.cpp 草稿实现](https://github.com/ggml-org/llama.cpp/blob/fe8156f789011f6ea0baf6917ea09f88b89d9554/common/speculative.cpp)支持多种草稿，补丁只在显式启用时改变 ngram-simple 路径。[llama-cpp-python](https://github.com/abetlen/llama-cpp-python/blob/main/llama_cpp/llama_speculative.py)也有自己的 Prompt Lookup。
+- [llama.cpp 草稿实现](https://github.com/ggml-org/llama.cpp/blob/7b923e60af99239b876f33c192b736623ab573cf/common/speculative.cpp)支持多种草稿，补丁只在显式启用时改变 ngram-simple 路径。[llama-cpp-python](https://github.com/abetlen/llama-cpp-python/blob/main/llama_cpp/llama_speculative.py)也有自己的 Prompt Lookup。
 - [CopySpec](https://aclanthology.org/2025.emnlp-main.1337/)已提出将上下文复制与投机解码结合。[NInfer-all 的参数说明](https://iamwavecut.github.io/ninfer-all/docs/server-options.html)也有跟随复制位置、编辑后附近恢复和分模型草稿上限。这里的独立实现用于移植和实验，不主张这些基本概念首创。

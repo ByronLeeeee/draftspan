@@ -67,11 +67,15 @@ The client retains any text received before `content_filter` and reports the fin
 
 ### Native inference
 
-Use a clean checkout of [llama.cpp fe8156f78](https://github.com/ggml-org/llama.cpp/tree/fe8156f789011f6ea0baf6917ea09f88b89d9554). Run the following from that checkout with the paths adjusted.
+Use the [current patch](patches/llama.cpp-7b923e60-l1.patch) for v1.2.0. We also checked it against [this master snapshot](https://github.com/ggml-org/llama.cpp/commit/b580dc116e822c85138c7dfcfc396ec60645cb23). The [legacy patch](patches/llama.cpp-fe8156f78-l1.patch) bundled with DraftSpan v0.1.1 targets `fe8156f78` for the original CPU benchmarks. Apply only one patch.
+
+The newer source includes [Qwen4 support](https://github.com/ggml-org/llama.cpp/pull/33626). Qwen4 GPU inference with DraftSpan on llama.cpp remains untested.
+
+Use a clean checkout of [llama.cpp v1.2.0 (7b923e60)](https://github.com/ggml-org/llama.cpp/tree/7b923e60af99239b876f33c192b736623ab573cf). Run the following from that checkout with the paths adjusted.
 
 ```sh
-git apply --check /path/to/draftspan/patches/llama.cpp-fe8156f78-l1.patch
-git apply /path/to/draftspan/patches/llama.cpp-fe8156f78-l1.patch
+git apply --check /path/to/draftspan/patches/llama.cpp-7b923e60-l1.patch
+git apply /path/to/draftspan/patches/llama.cpp-7b923e60-l1.patch
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DLLAMA_BUILD_UI=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_APP=OFF
 cmake --build build --config Release --target llama-server --parallel 2
 build/bin/llama-server -m /path/to/model.gguf --host 127.0.0.1 --alias demo -np 1 --spec-type ngram-simple --spec-ngram-simple-size-n 8 --spec-ngram-simple-size-m 15 --spec-l1-positions 16

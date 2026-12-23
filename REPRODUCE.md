@@ -4,11 +4,21 @@
 
 These steps cover the portable implementation. For the RTX 6000D prototype, see the [NInfer methodology](RESULTS.md#rtx-6000d) and [aggregate measurements](evidence/rtx6000d.csv).
 
+Use the [fe8156f78 patch](patches/llama.cpp-fe8156f78-l1.patch) for the historical CPU results. For a new integration use the [v1.2.0 patch](patches/llama.cpp-7b923e60-l1.patch).
+
+## Current patch compatibility
+
+[Upstream CI](https://github.com/ByronLeeeee/draftspan/actions/runs/51223151700) built `llama-server` from the unmodified v1.2.0 base plus the current patch on Linux and checked `--spec-l1-positions`. The master and legacy jobs check application, reverse application and header equality. The workflow runs on changes to patches, headers or the workflow itself, and supports manual runs.
+
+A separate Windows CPU check used [b580dc11](https://github.com/ggml-org/llama.cpp/commit/b580dc116e822c85138c7dfcfc396ec60645cb23) with the SmolLM2 model below. Plain decoding, native 8/63 and DraftSpan matched on each of `prefix`, `open`, `copy` and `gap`. Run `python checks/exercise_native.py --server /path/to/llama-server --out exercise-master.json` to check recovery and capacity. We observed two nearby recoveries after two forced insertions and a peak of 32 positions with four requests and a budget of 32.
+
+CMake 4.3 used `-DCMAKE_UNITY_BUILD_RELOCATABLE=ON` for a non-ASCII path. MSVC 19.35 hit C1001 in upstream `common/peg-parser.h`. The local test checkout spelled `through(content, { { delimiter } })` as `through(content, std::initializer_list<common_peg_until_branch>{common_peg_until_branch{delimiter}})`. The distributed patch excludes this compiler workaround. The timing reproduction steps below use the legacy version.
+
 ## Setup
 
 1. Run commands from the repository root. Use Python 3.11 for the benchmarks, which call `hashlib.file_digest`. The client and core policy support Python 3.10 or later. Run `python -B -m unittest discover -s tests -v` for unit and loopback tests. Optional callback tests skip without NumPy.
 2. Review the [SmolLM2 135M Instruct GGUF](https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/blob/main/SmolLM2-135M-Instruct-Q8_0.gguf) model. Run `python checks/fetch_model.py` to download one 144,811,360 byte file from Hugging Face and verify its SHA-256, or place the verified file under its original name in `checks/`. The llama.cpp benchmarks then run offline.
-3. Build a stock server from a clean [llama.cpp fe8156f78](https://github.com/ggml-org/llama.cpp/tree/fe8156f789011f6ea0baf6917ea09f88b89d9554) checkout. In a separate checkout at `checks/upstream`, follow the [patch instructions](README.md#native-inference) at the same commit. Keep both builds separate from live services.
+3. Build a stock server from a clean [llama.cpp fe8156f78](https://github.com/ggml-org/llama.cpp/tree/fe8156f789011f6ea0baf6917ea09f88b89d9554) checkout. In a separate checkout at `checks/upstream`, apply the legacy patch at the same commit. Keep both builds separate from live services.
 
 We used these options for the patched Windows build. On Linux choose a local generator and set `-DCMAKE_BUILD_TYPE=Release`. Measure other toolchains, operating systems and hardware independently.
 

@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- Added a llama.cpp v1.2.0 patch alongside the legacy benchmark patch. CI checks both pins and upstream master.
 - Added CI for Linux and Windows, Python and C++ tests, patch header verification and package builds.
 - Handled filtered and reasoning-only streams and repeated finish reasons on usage frames. Excluded unanswered and filtered streams from probe rankings.
 - Validated credentials before dispatch, standardized UTF-8 CLI output and serialized first-delta callbacks.
