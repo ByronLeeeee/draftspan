@@ -44,6 +44,8 @@ DraftSpan 为复述、局部改写和同材料多问提供两种可独立使用�
 
 ## 快速开始
 
+[在 Colab 打开 Qwen4 A100 基准](https://colab.research.google.com/github/ByronLeeeee/draftspan/blob/main/notebooks/draftspan_colab_qwen4_35b_a3b.ipynb)。同一个服务端程序对比普通解码、原生 8/63、DraftSpan 默认升档和快速升档（`--spec-l1-fast`）。测试覆盖 32K token 原文续写（最多输出 8K）、32 条合同的五档修改密度，以及 2、4、8 人并发。单路看解码速度，并发看整批输出量除以整批耗时。模型下载约 38.4 GB，运行会消耗 Colab 算力额度。
+
 ```sh
 git clone https://github.com/ByronLeeeee/draftspan.git
 cd draftspan
