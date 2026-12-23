@@ -1,10 +1,11 @@
 diff --git a/common/common.h b/common/common.h
 --- a/common/common.h
 +++ b/common/common.h
-@@ -374,6 +374,7 @@
+@@ -374,6 +374,8 @@
  
      common_params_speculative_ngram_mod ngram_mod;
      common_params_speculative_ngram_map ngram_simple;
++    bool l1_fast = false;
 +    uint32_t l1_positions = 0; // positive: opt in to request-local prompt drafting
      common_params_speculative_ngram_map ngram_map_k;
      common_params_speculative_ngram_map ngram_map_k4v;
@@ -12,10 +13,17 @@ diff --git a/common/common.h b/common/common.h
 diff --git a/common/arg.cpp b/common/arg.cpp
 --- a/common/arg.cpp
 +++ b/common/arg.cpp
-@@ -4192,6 +4192,16 @@
+@@ -4192,6 +4192,23 @@
      ).set_spec().set_examples({LLAMA_EXAMPLE_SPECULATIVE, LLAMA_EXAMPLE_SERVER, LLAMA_EXAMPLE_CLI}));
  
      add_opt(common_arg(
++        {"--spec-l1-fast"},
++        "opt in to fast entry and recovery (requires positive --spec-l1-positions)",
++        [](common_params & params) {
++            params.speculative.l1_fast = true;
++        }
++    ).set_spec().set_examples({LLAMA_EXAMPLE_SERVER}));
++    add_opt(common_arg(
 +        {"--spec-l1-positions"}, "N",
 +        "per-round L1 position budget for ngram-simple (0 = stock; positive = fixed 8-ID entry, adaptive K <= min(size-m,63))",
 +        [](common_params & params, int value) {
@@ -57,19 +65,21 @@ diff --git a/common/speculative.cpp b/common/speculative.cpp
  
      virtual bool process(const llama_batch & batch) = 0;
  
-@@ -1722,6 +1724,8 @@
+@@ -1722,6 +1724,9 @@
  
      // shared across all sequences
      common_ngram_simple_config config;
++    const bool l1_fast;
 +    const uint32_t l1_positions;
 +    std::vector<l1_portable::Lookup> lookups;
  
      common_speculative_impl_ngram_simple(
              const common_params_speculative & params, uint32_t n_seq,
-@@ -1729,14 +1733,20 @@
+@@ -1729,14 +1734,21 @@
          : common_speculative_impl(COMMON_SPECULATIVE_TYPE_NGRAM_SIMPLE, n_seq)
          , params(params.ngram_simple)
          , config(config)
++        , l1_fast(params.l1_fast)
 +        , l1_positions(params.l1_positions)
 +        , lookups(l1_positions ? n_seq : 0)
      {
@@ -81,7 +91,7 @@ diff --git a/common/speculative.cpp b/common/speculative.cpp
 -    void begin(llama_seq_id /*seq_id*/, const llama_tokens & /*prompt*/) override {
 -        // noop
 +    void begin(llama_seq_id seq_id, const llama_tokens & prompt) override {
-+        if (l1_positions) lookups[seq_id].begin(prompt.size());
++        if (l1_positions) lookups[seq_id].begin(prompt.size(), l1_fast);
 +    }
 +
 +    void end_sequence(llama_seq_id seq_id) override {
@@ -89,7 +99,7 @@ diff --git a/common/speculative.cpp b/common/speculative.cpp
      }
  
      bool process(const llama_batch & /*batch*/) override {
-@@ -1746,6 +1756,10 @@
+@@ -1746,6 +1758,10 @@
  
      void draft(common_speculative_draft_params_vec & dparams) override {
          assert(dparams.size() == n_seq);
@@ -100,7 +110,7 @@ diff --git a/common/speculative.cpp b/common/speculative.cpp
  
          for (llama_seq_id seq_id = 0; seq_id < (llama_seq_id) n_seq; ++seq_id) {
              auto & dp = dparams[seq_id];
-@@ -1753,12 +1767,29 @@
+@@ -1753,12 +1769,29 @@
                  continue;
              }
  
@@ -136,7 +146,7 @@ diff --git a/common/speculative.cpp b/common/speculative.cpp
      }
  };
  
-@@ -2588,6 +2619,12 @@
+@@ -2588,6 +2621,12 @@
      return spec->dparams[seq_id];
  }
  
@@ -164,7 +174,7 @@ diff --git a/common/l1_lookup.hpp b/common/l1_lookup.hpp
 new file mode 100644
 --- /dev/null
 +++ b/common/l1_lookup.hpp
-@@ -0,0 +1,189 @@
+@@ -0,0 +1,218 @@
 +#pragma once
 +
 +// Independent text-token proposer. The caller owns all source and output IDs.
@@ -227,6 +237,9 @@ new file mode 100644
 +    unsigned streak = 0;
 +    Proposal pending = {};
 +    bool continues = false;
++    bool fast = false;
++    bool recovering = false;
++    std::uint32_t last_full = 0;
 +    std::vector<std::uint32_t> heads, previous;
 +
 +    template<class Read>
@@ -238,8 +251,9 @@ new file mode 100644
 +    }
 +
 +public:
-+    void begin(std::size_t source_tokens) {
++    void begin(std::size_t source_tokens, bool fast_start = false) {
 +        end();
++        fast = fast_start;
 +        if (source_tokens <= (std::numeric_limits<std::uint32_t>::max)()) {
 +            source_size = source_tokens;
 +        }
@@ -258,6 +272,10 @@ new file mode 100644
 +            streak = n == pending.length ? (continues ? std::min(streak + 1, 6u) : 1u) : 0u;
 +        } else {
 +            streak = 0;
++        }
++        if (pending.length) {
++            last_full = n == pending.length ? pending.length : 0;
++            recovering = !last_full;
 +        }
 +        pending = {};
 +    }
@@ -287,10 +305,15 @@ new file mode 100644
 +        const std::size_t cursor = tracking ? confirmed_end + gap : 0;
 +        const bool aligned = tracking && gap <= 1 && cursor <= source_size &&
 +                             (!gap || at(cursor-1) == last);
-+        if (!aligned) streak = 0;
++        if (!aligned) {
++            if (last_full) recovering = true; // bonus or later token left the source
++            last_full = streak = 0;
++        }
 +
 +        std::size_t best = 0;
 +        bool conflict = false;
++        bool unique = false;
++        bool exhaustive = false;
 +        Proposal winner = {};
 +        auto consider = [&](std::size_t pos, bool nearby) {
 +            if (pos >= source_size) return;
@@ -299,17 +322,26 @@ new file mode 100644
 +            while (m < limit && at(pos-m-1) == at(size-m)) ++m;
 +            if (m < (nearby ? 4u : 8u) || m < best) return;
 +            const auto left = source_size - pos;
-+            const auto bound = ceiling(generated, aligned && cursor == pos ? streak : 0u, left, nearby);
++            const bool stable = aligned && cursor == pos;
++            auto bound = ceiling(generated, stable ? streak : 0u, left, nearby);
++            if (fast) {
++                bound = 7;
++                if (!nearby && stable && last_full) {
++                    bound = last_full >= 31 || streak >= 2 ? 63 : 31;
++                }
++            }
 +            const auto k = cap.fit(std::min(grant, std::min(bound, std::uint32_t(left))),
 +                                   widths, n_widths);
 +            if (m > best) {
 +                best = m;
++                unique = true;
 +                conflict = false;
 +                winner = {pos, k, nearby};
-+            } else if (k != winner.length ||
-+                       !std::equal(prefix.begin() + pos, prefix.begin() + pos + k,
-+                                   prefix.begin() + winner.offset)) {
-+                conflict = true;
++            } else {
++                unique = false;
++                if (k != winner.length ||
++                    !std::equal(prefix.begin() + pos, prefix.begin() + pos + k,
++                                prefix.begin() + winner.offset)) conflict = true;
 +            }
 +        };
 +        if (aligned) consider(cursor, false);
@@ -337,8 +369,15 @@ new file mode 100644
 +                consider(pos, false); // rechecks the exact IDs even on a hash hit
 +                pos = previous[pos];
 +            }
++            exhaustive = !pos;
 +        }
 +        if (conflict || !winner.length) return {};
++        // A truncated bucket cannot establish uniqueness. Never widen the
++        // first re-entry after a miss, even when it has a unique suffix.
++        if (fast && exhaustive && unique && !recovering && !last_full &&
++            !winner.nearby && best >= 8 && source_size - winner.offset >= 63) {
++            winner.length = cap.fit(std::min(grant, 63u), widths, n_widths);
++        }
 +        continues = aligned && winner.offset == cursor;
 +        pending = winner;
 +        return pending;

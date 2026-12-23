@@ -30,6 +30,41 @@ int main() {
     assert((Capacity{8, 256, 0}.fit(63, widths, 6) == 31));
     assert((Capacity{4, 256, 0}.fit(63, widths, 6) == 63));
     const Capacity cap{1, 64, 0};
+    // A unique source can start wide. A partial reject forces a short
+    // re-entry, then two successful verifications restore the full width.
+    Lookup fast;
+    auto seq = source(500);
+    fast.begin(seq.size(), true);
+    for (int i = 0; i < 39; ++i) seq.push_back(i);
+    auto first = fast.next(seq, 39, 63, cap);
+    assert(first.length == 63 && first.offset == 40);
+    fast.accept(10);
+    for (int i = 39; i < 50; ++i) seq.push_back(i);
+    seq.insert(seq.end(), {999, 50, 51, 52});
+    auto recovery = fast.next(seq, 53, 63, cap);
+    assert(recovery.nearby && recovery.length == 7);
+    fast.accept(7);
+    for (int i = 53; i < 61; ++i) seq.push_back(i);
+    assert(fast.next(seq, 61, 63, cap).length == 31);
+    fast.accept(31);
+    for (int i = 61; i < 93; ++i) seq.push_back(i);
+    assert(fast.next(seq, 93, 63, cap).length == 63);
+    fast.accept(0);
+    for (int i = 93; i < 101; ++i) seq.push_back(i);
+    assert(fast.next(seq, 101, 63, cap).length == 7);
+    fast.end();
+    for (auto rows : {1u, 4u, 8u}) {
+        fast.begin(500, true);
+        assert(fast.next(seq, 101, 63, {rows, 256, 0}).length == (rows == 8 ? 31u : 63u));
+    }
+    auto repeated = source(100);
+    const auto block = source(100);
+    repeated.insert(repeated.end(), block.begin(), block.end());
+    fast.begin(repeated.size(), true);
+    repeated.insert(repeated.end(), block.begin(), block.begin()+7);
+    assert(fast.next(repeated, 7, 63, cap).length == 7);
+    fast.begin(200);
+    assert(fast.next(repeated, 7, 63, cap).length == 7);
     Lookup d;
     auto p = source(600);
     d.begin(p.size());

@@ -10,6 +10,12 @@
 
 **Existing neural drafts or MTP.** Ask lookup for at most one candidate. Use it when the expected gain justifies verification. Otherwise use the backend's normal scheduler. Execute one path per round. Allocate intermediate model buffers according to actual neural draft steps rather than the maximum copy length. Test MTP, DFlash and multiple sequences on your backend. The portable release has yet to validate these combinations.
 
+## Optional fast start
+
+Add `--spec-l1-fast` with positive `--spec-l1-positions`, or use `Lookup(prompt, fast_start=True)` in Python and `lookup.begin(prompt_size, true)` in C++. The conservative policy remains the default.
+
+A suffix of at least eight generated IDs can enter at K=63 when the longest match has a unique position in a fully scanned bucket and at least 63 source tokens remain. A scan stops at 128 positions and suppresses fast entry if any remain unchecked. After rejection, partial acceptance or an off-source bonus, re-entry starts at 7. Full acceptance with continued alignment allows 31 then 63. Every step respects remaining source, backend grant and physical batch capacity. State resets per request.
+
 ## Backend contract
 
 1. Create independent state per request. Index the immutable text prompt only. Rebuild or discard state after visual placeholders, prompt rearrangement, context shifts or cache restoration across requests. Prefix length alone cannot establish identity.

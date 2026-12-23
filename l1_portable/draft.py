@@ -60,7 +60,7 @@ class Lookup:
     tokens on the next commit(). Cancel or abandon a draft with discard().
     No output is appended or cached by propose().
     """
-    def __init__(self, prompt_ids, *, radius=64):
+    def __init__(self, prompt_ids, *, radius=64, fast_start=False):
         if type(radius) is not int or not 0 <= radius <= 512:
             raise ValueError("radius must be in 0..512")
         if isinstance(prompt_ids, Sized) and len(prompt_ids) > _UINT32_MAX:
@@ -69,6 +69,10 @@ class Lookup:
         if len(self.prompt) > _UINT32_MAX:
             raise ValueError("prompt length exceeds uint32 offsets")
         self.radius = radius
+        self.fast_start = fast_start
+        self._exhaustive = False
+        self._last_full = 0
+        self._recovering = False
         self._heads = None
         self._prev = None
         self._tail = ()
@@ -105,6 +109,13 @@ class Lookup:
             if self._cursor is not None:
                 self._cursor += len(delta)
                 self._age += len(delta)
+        if p is not None:
+            self._last_full = accepted if accepted == len(p.ids) and not self._age else 0
+            self._recovering = not self._last_full
+        elif self._age:
+            self._last_full = 0
+            self._recovering = True
+            self._streak = 0
         if self._age > self.radius:
             self._cursor = None
         self._tail = (self._tail + delta)[-48:]
@@ -126,19 +137,23 @@ class Lookup:
         if len(self._tail) < 8:
             return
         self.prepare_index()
+        self._exhaustive = False
         sig = self._tail[-8:]
         end = self._heads[_bucket(sig)]
         for _ in range(128):
             if end == 0:
+                self._exhaustive = True
                 return
             if self.prompt[end-8:end] == sig:
                 yield end
             end = self._prev[end]
+        self._exhaustive = not end
 
     def _best(self, ends, minimum, grant, capacity, nearby):
         best = 0
         winner = Proposal()
         conflict = False
+        unique = False
         for end in ends:
             if (end < minimum or end >= len(self.prompt) or
                     self.prompt[end-minimum:end] != self._tail[-minimum:]):
@@ -150,13 +165,27 @@ class Lookup:
             if match < best:
                 continue
             stable = self._cursor == end and self._age == 0
-            k = window(capacity, generated=self.generated, streak=self._streak if stable else 0,
-                       source_left=len(self.prompt)-end, grant=grant, nearby=nearby)
+            if self.fast_start:
+                bound = 7
+                if stable and not nearby and self._last_full:
+                    bound = 63 if self._last_full >= 31 or self._streak >= 2 else 31
+                k = capacity.fit(min(bound, grant, len(self.prompt)-end))
+            else:
+                k = window(capacity, generated=self.generated, streak=self._streak if stable else 0,
+                           source_left=len(self.prompt)-end, grant=grant, nearby=nearby)
             candidate = Proposal(self.prompt[end:end+k], end, nearby) if k else Proposal()
             if match > best:
                 winner, best, conflict = candidate, match, False
-            elif winner.ids != candidate.ids:
-                conflict = True
+                unique = True
+            else:
+                unique = False
+                if winner.ids != candidate.ids:
+                    conflict = True
+        if (self.fast_start and not nearby and unique and winner.ids
+                and not self._recovering and not self._last_full and self._exhaustive
+                and len(self.prompt) - winner.source >= 63):
+            k = capacity.fit(min(63, grant))
+            winner = Proposal(self.prompt[winner.source:winner.source+k], winner.source)
         return Proposal() if conflict else winner
 
     def propose(self, grant: int, capacity=Capacity()) -> Proposal:

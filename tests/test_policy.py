@@ -125,3 +125,41 @@ class Draft(unittest.TestCase):
         core = Lookup([*b, 2001, 2002, 2003, 2004])
         core.commit(a)
         self.assertEqual(core.propose(4).ids, ())
+
+
+class FastStart(unittest.TestCase):
+    cap = Capacity(WIDTHS, 1, 64)
+
+    def test_recovery(self):
+        d = Lookup(range(500), fast_start=True)
+        d.commit(range(40))
+        self.assertEqual(len(d.propose(63, self.cap).ids), 63)
+        d.commit([*range(40, 50), 999], accepted=10)
+        d.commit(range(50, 54))
+        hit = d.propose(63, self.cap)
+        self.assertTrue(hit.nearby)
+        self.assertEqual(len(hit.ids), 7)
+        d.commit(range(54, 62), accepted=7)
+        self.assertEqual(len(d.propose(63, self.cap).ids), 31)
+        d.commit(range(62, 94), accepted=31)
+        self.assertEqual(len(d.propose(63, self.cap).ids), 63)
+        d.commit([999], accepted=0)
+        d.commit(range(120, 128))
+        self.assertEqual(len(d.propose(63, self.cap).ids), 7)
+
+    def test_entry(self):
+        for prompt, rows, grant, length in [
+                (list(range(100))*2, 1, 63, 7), (range(70), 1, 63, 7),
+                (range(100), 1, 63, 63), (range(100), 8, 63, 31),
+                (range(100), 1, 13, 7)]:
+            d = Lookup(prompt, fast_start=True)
+            d.commit(range(8))
+            self.assertEqual(len(d.propose(grant, Capacity(WIDTHS, rows, 256)).ids), length)
+
+    def test_mismatched_bonus(self):
+        d = Lookup(range(300), fast_start=True)
+        d.commit(range(8))
+        hit = d.propose(63, self.cap)
+        d.commit((*hit.ids, 999), accepted=63)
+        d.commit(range(72, 80))
+        self.assertEqual(len(d.propose(63, self.cap).ids), 7)

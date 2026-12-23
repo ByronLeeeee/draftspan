@@ -60,3 +60,4 @@ jobs:
           cmake --build build --target llama-server --parallel 4
           build/bin/llama-server --help > help.txt
           grep -F -- '--spec-l1-positions' help.txt
+          grep -F -- '--spec-l1-fast' help.txt

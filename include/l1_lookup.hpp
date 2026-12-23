@@ -60,6 +60,9 @@ class Lookup {
     unsigned streak = 0;
     Proposal pending = {};
     bool continues = false;
+    bool fast = false;
+    bool recovering = false;
+    std::uint32_t last_full = 0;
     std::vector<std::uint32_t> heads, previous;
 
     template<class Read>
@@ -71,8 +74,9 @@ class Lookup {
     }
 
 public:
-    void begin(std::size_t source_tokens) {
+    void begin(std::size_t source_tokens, bool fast_start = false) {
         end();
+        fast = fast_start;
         if (source_tokens <= (std::numeric_limits<std::uint32_t>::max)()) {
             source_size = source_tokens;
         }
@@ -91,6 +95,10 @@ public:
             streak = n == pending.length ? (continues ? std::min(streak + 1, 6u) : 1u) : 0u;
         } else {
             streak = 0;
+        }
+        if (pending.length) {
+            last_full = n == pending.length ? pending.length : 0;
+            recovering = !last_full;
         }
         pending = {};
     }
@@ -120,10 +128,15 @@ public:
         const std::size_t cursor = tracking ? confirmed_end + gap : 0;
         const bool aligned = tracking && gap <= 1 && cursor <= source_size &&
                              (!gap || at(cursor-1) == last);
-        if (!aligned) streak = 0;
+        if (!aligned) {
+            if (last_full) recovering = true; // bonus or later token left the source
+            last_full = streak = 0;
+        }
 
         std::size_t best = 0;
         bool conflict = false;
+        bool unique = false;
+        bool exhaustive = false;
         Proposal winner = {};
         auto consider = [&](std::size_t pos, bool nearby) {
             if (pos >= source_size) return;
@@ -132,17 +145,26 @@ public:
             while (m < limit && at(pos-m-1) == at(size-m)) ++m;
             if (m < (nearby ? 4u : 8u) || m < best) return;
             const auto left = source_size - pos;
-            const auto bound = ceiling(generated, aligned && cursor == pos ? streak : 0u, left, nearby);
+            const bool stable = aligned && cursor == pos;
+            auto bound = ceiling(generated, stable ? streak : 0u, left, nearby);
+            if (fast) {
+                bound = 7;
+                if (!nearby && stable && last_full) {
+                    bound = last_full >= 31 || streak >= 2 ? 63 : 31;
+                }
+            }
             const auto k = cap.fit(std::min(grant, std::min(bound, std::uint32_t(left))),
                                    widths, n_widths);
             if (m > best) {
                 best = m;
+                unique = true;
                 conflict = false;
                 winner = {pos, k, nearby};
-            } else if (k != winner.length ||
-                       !std::equal(prefix.begin() + pos, prefix.begin() + pos + k,
-                                   prefix.begin() + winner.offset)) {
-                conflict = true;
+            } else {
+                unique = false;
+                if (k != winner.length ||
+                    !std::equal(prefix.begin() + pos, prefix.begin() + pos + k,
+                                prefix.begin() + winner.offset)) conflict = true;
             }
         };
         if (aligned) consider(cursor, false);
@@ -170,8 +192,15 @@ public:
                 consider(pos, false); // rechecks the exact IDs even on a hash hit
                 pos = previous[pos];
             }
+            exhaustive = !pos;
         }
         if (conflict || !winner.length) return {};
+        // A truncated bucket cannot establish uniqueness. Never widen the
+        // first re-entry after a miss, even when it has a unique suffix.
+        if (fast && exhaustive && unique && !recovering && !last_full &&
+            !winner.nearby && best >= 8 && source_size - winner.offset >= 63) {
+            winner.length = cap.fit(std::min(grant, 63u), widths, n_widths);
+        }
         continues = aligned && winner.offset == cursor;
         pending = winner;
         return pending;
