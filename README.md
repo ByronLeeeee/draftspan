@@ -15,6 +15,30 @@ On a Colab A100, Edit reached **3.28× native 8/63 throughput** on three explici
 
 ## RTX 6000D results
 
+### DraftSpan Edit vs. the NInfer production baseline
+
+On one RTX 6000D, **changing the city, party label and freight charge together reached 4.33× the baseline decode rate**. Both runs returned the same 831-token text. End-to-end time fell from **1.048 s to 0.275 s**. Eight concurrent edits gained **32.6%** in aggregate throughput.
+
+On December 23, 2026, we compared the production `mix63` build of NInfer with the same build plus Edit on Qwen4-35B-A3B. Both used L1 lookup, dynamic windows, MTP, mixed batching, CUDA Graphs, NVFP4 KV and a host-resident NF4 lookup table. Edit applies explicit substitutions to a temporary copy used for drafting. The target model verifies against the original input.
+
+| Workload | mix63 (tok/s) | With Edit (tok/s) | Rate change | Request or batch time (s) |
+| --- | ---: | ---: | ---: | ---: |
+| Long copy (3,351 output tokens) | 4,620.7 | 4,710.8 | +1.9% | 0.823 → 0.809 |
+| Edit 3 of 48 clauses | 3,231.6 | 4,214.9 | +30.4% | 0.576 → 0.455 |
+| Edit 24 of 48 clauses | 2,007.0 | 3,872.0 | +92.9% | 0.890 → 0.488 |
+| Change city, party label and freight charge | 826.1 | 3,579.5 | +333.3% | 1.048 → 0.275 |
+| Free-form edit | 838.8 | 846.9 | +1.0% | 1.038 → 1.025 |
+| Open question | 366.5 | 380.9 | +3.9% | 1.421 → 1.366 |
+| 8 edits | 4,437.6 | 5,884.7 | +32.6% | 1.009 → 0.761 |
+| 8 questions | 1,200.4 | 1,310.3 | +9.2% | 1.280 → 1.172 |
+| 4 edits and 4 questions | 2,032.5 | 2,091.6 | +2.9% | 1.481 → 1.439 |
+
+[Single-pass measurements](evidence/rtx6000d-edit.csv). After warmup, each build served 30 synthetic requests directly with zero prefix cache hits. Single-request rates use output tokens minus one divided by decode seconds. Concurrent rates use all output tokens divided by batch wall time including prefill. Small differences need more runs to establish a trend.
+
+Copy and edit outputs matched across builds. Open answers differed. Both builds produced 23 target city mentions for 24 requested changes. In the mixed batch, mean time to first token rose from 112.3 to 124.7 ms.
+
+### Earlier NInfer prototype measurements
+
 On a single **NVIDIA RTX 6000D** running **Qwen4-35B-A3B**, long document copying gained **51.0%** in decode speed for one request and **108.5%** in aggregate throughput for two concurrent requests. Eight questions about the same 32K input finished in **1.72 seconds**, down from **5.64 seconds**.
 
 These measurements come from the **NInfer prototype**. The baseline already used prompt lookup, nearby matching and MTP. The combined configuration allowed longer drafts after sustained matches, shared verification capacity across the batch and coordinated requests with a common prefix. The [portable llama.cpp results](#portable-cpu-results) below were measured separately on a CPU.
