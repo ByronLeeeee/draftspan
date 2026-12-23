@@ -1,0 +1,64 @@
+# 复测步骤
+
+[English](REPRODUCE.md) · [项目首页](README_ZH.md)
+
+本页复测公开的可移植版。RTX 6000D 上的 NInfer 原型另有[测量说明](RESULTS_ZH.md#rtx-6000d)和[汇总数据](evidence/rtx6000d.csv)。
+
+## 文件与环境
+
+1. 克隆仓库或解压源代码包后，在根目录运行命令。Windows 推荐 Python 3.11，基准脚本用到 hashlib.file_digest。客户端和策略核心可用 Python 3.10 及以上。用 `python -B -m unittest discover -s tests -v` 运行单元和本机回环测试。没有 NumPy 时会跳过可选回调测试。
+2. 先阅读 [SmolLM2 135M Instruct GGUF 的说明](https://huggingface.co/bartowski/SmolLM2-135M-Instruct-GGUF/blob/main/SmolLM2-135M-Instruct-Q8_0.gguf)。`python checks/fetch_model.py` 只向公开的 Hugging Face 地址请求一个 144,811,360 字节的模型文件，完成前核对 SHA-256。也可将同名已校验文件放在 checks/。其余基准离线运行。
+3. 保留独立、干净的 [llama.cpp fe8156f78](https://github.com/ggml-org/llama.cpp/tree/fe8156f789011f6ea0baf6917ea09f88b89d9554) 和一份打补丁的构建目录。应用方法见 [README](README_ZH.md)。请勿直接在现有服务目录内测试。上游提交全长为 `fe8156f789011f6ea0baf6917ea09f88b89d9554`。
+
+本次补丁版使用下列 CMake 选项。Linux 可换本机生成器并指定 `-DCMAKE_BUILD_TYPE=Release`。GCC、Linux、CUDA 和其他芯片的表现要另测。
+
+```powershell
+cmake -S checks/upstream -B checks/build -G "Visual Studio 17 2022" -A x64 -DBUILD_SHARED_LIBS=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_APP=OFF -DLLAMA_BUILD_SERVER=ON -DLLAMA_BUILD_UI=OFF -DLLAMA_OPENSSL=OFF -DGGML_NATIVE=OFF -DGGML_CUDA=OFF -DGGML_OPENMP=OFF -DGGML_BLAS=OFF -DGGML_CCACHE=OFF -DLLAMA_BUILD_NUMBER=10509 -DLLAMA_BUILD_COMMIT=fe8156f78
+cmake --build checks/build --config Release --target llama-server --parallel 1
+```
+
+## 运行基准
+
+```sh
+python -B checks/bench_prefix.py --server /path/to/stock/llama-server --rounds 4 --out prefix-new.jsonl
+python -B checks/bench_prefix.py --server /path/to/stock/llama-server --rounds 4 --max-tokens 40 --modes direct serial --out prefix-mid-new.jsonl
+python -B checks/bench_prefix.py --server /path/to/stock/llama-server --rounds 4 --max-tokens 128 --modes direct serial --out prefix-long-new.jsonl
+python -B checks/bench_prefix.py --server /path/to/stock/llama-server --rounds 4 --max-tokens 128 --modes direct serial --fixed --out fixed-long-new.jsonl
+python -B checks/exercise_native.py --server checks/build/bin/Release/llama-server.exe --out exercise-new.json
+python -B checks/bench_native.py --server checks/build/bin/Release/llama-server.exe --trace --out trace-new.json
+python -B checks/bench_native.py --server checks/build/bin/Release/llama-server.exe --rounds 5 --out native-new.jsonl
+python -B checks/bench_draft.py --rounds 6 --out python-new.jsonl
+```
+
+脚本以独占新文件方式写入，每次复测换文件名。前七条在回环地址上创建临时进程，只传入合成材料，结束时关闭自己创建的服务。最后一条依赖已安装的 llama-cpp-python 0.3.16 和 NumPy。不同基准请顺序运行，以免竞争 CPU。部署环境的请求、证据和输出不进入这些脚本。
+
+| 基准 | 控制变量 | 观测重点 |
+| --- | --- | --- |
+| bench_prefix.py | 每个条件新启同一个未打补丁的服务，固定 4 路、4096 上下文、64 MiB prompt cache、统一 KV，先用无关短问题预热。每轮旋转模式顺序。共用一份英文材料，4 个不同问题，每条输出上限 16 | `elapsed_ms` 从批次到达到全部结束，含放行等待。首字同样从批次开始计。后 3 条中至少缓存 300 个 token 才算复用了长材料。24 token 的模板命中单列 |
+| bench_native.py | 同一个补丁版服务，依次对照无草稿、原生默认 ngram-simple、固定 N=8 的上限 15 和 63、移植版上限 63。每轮旋转顺序，各组重启预热，关闭请求前缀复用。单序列，目标为贪心，CPU 两线程 | `wall_ms` 是本机接口整轮时间，含预填充。`predicted_ms` 由后端报告。`draft_n_accepted` 是后端接受量。trace 单独运行并校验日志中所有窗口长度之和，耗时不计入性能表 |
+| bench_draft.py | Python 绑定每组独立加载、预热并重置。768 上下文、128 处理批长、两线程。原生、只开全部 logits、内置默认、内置 8/15、移植上限 15 和 63。每轮旋转顺序 | `wall_ms` 从进入本地生成及准备提议器开始，含预填充，排除模型加载和分词。`accepted_observed` 只累计下次回调已确认的接受量，不推断末轮。`histogram` 代表真正提出的草稿数 |
+
+原生测试中的 copy 是 106 个数字照抄，copy_long 是 160 个数字。prefix 是原始数列后给出 8 个数字的续写开头。最初扩大材料后模型没有沿用原文，故保留该用例并增加有明确续写开头的用例。这些是开发样本。edit 是把两个数改成指定标记的提示，能否沿用原文取决于模型实际输出。gap 是源序列中间有标记、要求模型接着数字前缀续写的输入。open 是一个开放科普问题。它们只覆盖几个可复现实例。`same_stream` 比较的是这个用例与首次普通解码的生成流，仅供检测不同工作量。重复运行同一输入能观察调度噪声，无法据此判断文书质量或跨输入的显著性。
+
+固定 128 的附加条件通过服务端 --ignore-eos 强制等量。它仅用于离线合成诊断。普通客户端使用服务的正常结束规则。
+
+## 单项诊断
+
+exercise_native.py 另跑两个诊断。第一项用框架原有语法约束强制插入两处标记，只查附近恢复是否实际发生。第二项同时提交四份任务，用 32 个位置预算检验并发上限。每行日志代表一次提议，同轮有多行时会出现多条。日志临时存放，结束后只保留数量。不要对私有数据开启底层调试日志。这些诊断不进入速度表。
+
+执行 `python checks/summarize.py` 可从仓库的 evidence 目录生成统计 JSON。自测文件按 native.jsonl、cpu.jsonl、prefix4.jsonl、prefix40.jsonl、prefix128.jsonl、fixed128.jsonl 命名后，把目录作为附加参数传入同一脚本。
+
+## Transformers 适配器
+
+另用 [EleutherAI Pythia 14M](https://huggingface.co/EleutherAI/pythia-14m/tree/cf967c0a9a04383db6f7b1108d86b2962634b4ac) 做功能检查，架构为 GPT-NeoX。本机隔离环境使用 Python 3.11、PyTorch 2.0.0+cpu、NumPy 1.26.4、Transformers 4.46.3、tokenizers 0.20.3、safetensors 0.6.2、huggingface-hub 0.26.2、fsspec 2024.10.0。建议使用单独的试验环境。旧版内部入口仅用于复现实验。加载器只使用已校验的本地 safetensors，未启用远程代码。
+
+```sh
+python -B checks/fetch_pythia.py
+python -B checks/check_transformers.py --out hf-new.jsonl
+```
+
+这两个脚本按固定提交下载并校验 6 个文件，然后离线运行。每个输入依次运行普通生成、框架内置查找、自定义提议器和再次普通生成。各次 64 个 token 预算。结果只记录模型版本、数量和输出流是否一致。
+
+## 实际接入前
+
+在目标模型、量化、模板、并发和输入长度下，保留原始普通步与后端最佳内置 Lookup 做对照。核对真实输出量、接受数、窗口、失败与取消、整批时间及首字尾延迟。先测试同任务同材料，再测不同材料并发。普通分析如无可观的原文沿用，优先保留原来的请求路径。
