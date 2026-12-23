@@ -1,6 +1,6 @@
 # DraftSpan
 
-[English](README.md) · [移植协议](PORTING_ZH.md) · [实测数据](RESULTS_ZH.md) · [复测步骤](REPRODUCE_ZH.md) · [MIT 许可](LICENSE) · [下载](https://github.com/ByronLeeeee/draftspan/releases)
+[English](README.md) · [更新记录](CHANGELOG_ZH.md) · [移植协议](PORTING_ZH.md) · [实测数据](RESULTS_ZH.md) · [复测步骤](REPRODUCE_ZH.md) · [MIT 许可](LICENSE) · [下载](https://github.com/ByronLeeeee/draftspan/releases)
 
 DraftSpan 为复述、局部改写和同材料多问提供两种可独立使用的优化。
 
@@ -63,7 +63,7 @@ python checks/summarize.py
 
 | 手上有什么 | 入口 | 能改变什么 |
 | --- | --- | --- |
-| 兼容 OpenAI Chat Completions 的流式文本端点 | `python -m l1_portable` | 请求发出的时机，主要影响重复预填充 |
+| 兼容 OpenAI Chat Completions 的流式文本端点 | `draftspan` | 请求发出的时机，主要影响重复预填充 |
 | llama.cpp 源码 | [原生补丁](patches/llama.cpp-fe8156f78-l1.patch) | 服务端用原文提议草稿，沿用原生验证 |
 | Hugging Face Transformers 4.46.3 | [候选适配](l1_portable/transformers.py) | 单条 CPU 文本，调用框架的 assisted generation |
 | 小型 GGUF 和 llama-cpp-python | [Python 示例](examples/llama_lookup.py) | 单请求、短上下文、贪心生成 |
@@ -73,11 +73,11 @@ python checks/summarize.py
 
 ## 1. 同材料多问
 
-需要 Python 3.10 或更新版本。源码根目录可直接运行，客户端仅使用标准库。也可以从 [Releases](https://github.com/ByronLeeeee/draftspan/releases) 下载 wheel 后离线安装。下面的地址指向用户自己运行的服务。先把模型别名换成自己的。
+需要 Python 3.10 或更新版本。请先按快速开始安装命令行工具。客户端仅使用标准库。也可以从 [Releases](https://github.com/ByronLeeeee/draftspan/releases) 下载 wheel 后离线安装。下面的地址指向用户自己运行的服务。先把模型别名换成自己的。
 
 ```sh
-python -m l1_portable examples/questions.json --base-url http://127.0.0.1:8080/v1 --model demo --mode direct --metrics-only
-python -m l1_portable examples/questions.json --base-url http://127.0.0.1:8080/v1 --model demo --mode first --metrics-only
+draftspan examples/questions.json --base-url http://127.0.0.1:8080/v1 --model demo --mode direct --metrics-only
+draftspan examples/questions.json --base-url http://127.0.0.1:8080/v1 --model demo --mode first --metrics-only
 ```
 
 示例是虚构的短材料，只适合检查连接。测速请用较长的合成材料，确保不同轮次使用独立冷前缀或重启隔离测试实例。重复提交同一份已缓存材料会夸大后测方案的优势。
@@ -100,10 +100,10 @@ python -m l1_portable examples/questions.json --base-url http://127.0.0.1:8080/v
 ### 给新端点做一次合成测试
 
 ```sh
-python -m l1_portable.probe --base-url http://127.0.0.1:8080/v1 --model demo --rows 24 --rounds 1 --count 4 --max-tokens 16
+draftspan-probe --base-url http://127.0.0.1:8080/v1 --model demo --rows 24 --rounds 1 --count 4 --max-tokens 16
 ```
 
-这条命令会发 16 个独立请求，使用数字、书桌和读书任务组成的合成英文材料。每个条件使用新的材料编号，尽量消除上一批热缓存的影响。可以增加 rows 达到后端的最低缓存长度，并用真实业务常见的输出长度再测一次。默认 4 轮、4 路，共 64 个请求。收费端点会产生用量。只在自有或获准端点运行。命令只输出指标。若有失败、缺少用量或整批输入或输出 token 数最小值低于最大值的 95%，就将 fastest_observed 留空。单轮排名仅用于检查接入，脚本不会自动改动服务配置。
+这条命令会发 16 个独立请求，使用数字、书桌和读书任务组成的合成英文材料。每个条件使用新的材料编号，尽量消除上一批热缓存的影响。可以增加 rows 达到后端的最低缓存长度，并用真实业务常见的输出长度再测一次。默认 4 轮、4 路，共 64 个请求。收费端点会产生用量。只在自有或获准端点运行。命令只输出指标。若有失败、内容被过滤、只有推理片段、缺少用量或整批输入或输出 token 数最小值低于最大值的 95%，就将 fastest_observed 留空。单轮排名仅用于检查接入，脚本不会自动改动服务配置。
 
 ## 2. 使用独立的 llama.cpp 补丁
 
@@ -153,6 +153,8 @@ tokens, stats = model.generate_l1(ids, max_new_tokens=64, max_k=7)
 ## 适用范围
 
 项目使用合成材料。仓库附带可移植版的原始计时和 NInfer 原型的汇总数据。服务端接入只在注明的构建和模型上做过验证。
+
+遇到 `content_filter` 时，客户端保留结束原因和已经收到的正文。只有推理片段的完整流返回空正文。客户端丢弃推理内容，仍要求有效的结束原因和 `[DONE]`。
 
 ## 许可
 

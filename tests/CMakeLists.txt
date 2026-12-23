@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.15)
+project(draftspan_tests LANGUAGES CXX)
+enable_testing()
+add_executable(native_test native.cpp)
+target_compile_features(native_test PRIVATE cxx_std_17)
+target_include_directories(native_test PRIVATE ../include)
+add_test(NAME native_policy COMMAND native_test)

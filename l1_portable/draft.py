@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 from array import array
+from collections.abc import Sized
+from itertools import islice
 from dataclasses import dataclass
 from operator import index
+import sys
 
 from .policy import Capacity, window
 
@@ -13,6 +16,34 @@ class Proposal:
     ids: tuple[int, ...] = ()
     source: int = 0
     nearby: bool = False
+
+
+_UINT32_MAX = (1 << 32) - 1
+
+
+def _bucket(tokens):
+    # Match the unsigned 32-bit recurrence in include/l1_lookup.hpp.
+    v = 0
+    for token in tokens:
+        v = ((v * 65599) ^ token) & _UINT32_MAX
+    return (v ^ (v >> 16)) & 65535
+
+
+def _buckets(prompt):
+    # Model adapters usually load NumPy already. Avoid importing it in the
+    # first decoding step or requiring it for standalone use.
+    np = sys.modules.get("numpy")
+    if (len(prompt) < 4096 or not hasattr(np, "uint32")
+            or max(prompt) > _UINT32_MAX):
+        return (_bucket(prompt[end-8:end]) for end in range(8, len(prompt)))
+    n = len(prompt) - 8
+    tokens = np.asarray(prompt, dtype=np.uint32)
+    v = tokens[:n].copy()
+    for offset in range(1, 8):
+        v *= 65599
+        v ^= tokens[offset:offset+n]
+    v ^= v >> 16
+    return array("H", v.astype(np.uint16).tobytes())
 
 
 def _ids(values):
@@ -32,7 +63,11 @@ class Lookup:
     def __init__(self, prompt_ids, *, radius=64):
         if type(radius) is not int or not 0 <= radius <= 512:
             raise ValueError("radius must be in 0..512")
-        self.prompt = _ids(prompt_ids)
+        if isinstance(prompt_ids, Sized) and len(prompt_ids) > _UINT32_MAX:
+            raise ValueError("prompt length exceeds uint32 offsets")
+        self.prompt = _ids(islice(prompt_ids, _UINT32_MAX + 1))
+        if len(self.prompt) > _UINT32_MAX:
+            raise ValueError("prompt length exceeds uint32 offsets")
         self.radius = radius
         self._heads = None
         self._prev = None
@@ -76,19 +111,23 @@ class Lookup:
         self.generated += len(delta)
         self.discard()
 
+    def prepare_index(self):
+        """Optionally build the index during setup, before the first proposal."""
+        if self._heads is not None:
+            return
+        heads = array("I", [0]) * 65536
+        prev = array("I", [0]) * len(self.prompt)
+        for end, bucket in enumerate(_buckets(self.prompt), 8):
+            prev[end] = heads[bucket]
+            heads[bucket] = end
+        self._prev, self._heads = prev, heads
+
     def _full_matches(self):
         if len(self._tail) < 8:
             return
-        if self._heads is None:
-            # Store offsets only. Hash collisions cannot authorize a draft.
-            self._heads = array("I", [0]) * 65536
-            self._prev = array("I", [0]) * len(self.prompt)
-            for end in range(8, len(self.prompt)):
-                bucket = hash(self.prompt[end-8:end]) & 65535
-                self._prev[end] = self._heads[bucket]
-                self._heads[bucket] = end
+        self.prepare_index()
         sig = self._tail[-8:]
-        end = self._heads[hash(sig) & 65535]
+        end = self._heads[_bucket(sig)]
         for _ in range(128):
             if end == 0:
                 return

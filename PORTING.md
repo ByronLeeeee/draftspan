@@ -13,12 +13,14 @@
 ## Backend contract
 
 1. Create independent state per request. Index the immutable text prompt only. Rebuild or discard state after visual placeholders, prompt rearrangement, context shifts or cache restoration across requests. Prefix length alone cannot establish identity.
-2. Match committed output suffixes. Global entry needs at least eight IDs. Check up to 128 indexed positions and compare IDs after each hash hit. After 32 generated tokens and a confirmed position, search within 64 tokens of the expected position using at least four IDs. Skip local proposals if equal matches disagree on the continuation. Python and C++ use different bucket hashes and may diverge under extreme collisions.
+2. Match committed output suffixes. Global entry needs at least eight IDs. Check up to 128 indexed positions and compare IDs after each hash hit. After 32 generated tokens and a confirmed position, search within 64 tokens of the expected position using at least four IDs. Skip local proposals if equal matches disagree on the continuation. Python and C++ use the same 32-bit bucket calculation and verify each match against the original IDs.
 3. Compute the grant from maximum verifiable K, remaining output budget, free KV, anchors and extra target slots. Widen gradually after consecutive acceptances with enough source remaining. Use short drafts near edits. Tune thresholds and reserve space for any bonus token.
 4. Let the target sampler choose each final token. Accept only the consecutive matching prefix and keep the target choice at the first mismatch. On full acceptance follow the backend's bonus rules. Synchronize EOS, stops, budgets, cancellation, grammar, log probabilities, KV, convolution and recurrent state with the actual commit. Fall back to ordinary decoding when rollback is unsafe.
 5. Report actual acceptance to the proposer. Release the index on cancellation or request changes. Keep tokens, answers and state isolated by user, task and model. Enforce server cache isolation separately.
 
 ## Python lifecycle
+
+For long sources, call `state.prepare_index()` during request setup to move index construction out of the first proposal. The default is lazy. When NumPy is already loaded, prompts with at least 4,096 IDs in the uint32 range use vectorized hashing. The pure Python fallback uses the same buckets but costs more CPU time than the previous tuple hash. Include setup in latency measurements.
 
 ```python
 from l1_portable.draft import Lookup

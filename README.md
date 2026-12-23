@@ -1,6 +1,6 @@
 # DraftSpan
 
-[简体中文](README_ZH.md) · [Porting](PORTING.md) · [Results](RESULTS.md) · [Reproduce](REPRODUCE.md) · [Measurements](evidence/) · [MIT license](LICENSE) · [Releases](https://github.com/ByronLeeeee/draftspan/releases)
+[简体中文](README_ZH.md) · [Changelog](CHANGELOG.md) · [Porting](PORTING.md) · [Results](RESULTS.md) · [Reproduce](REPRODUCE.md) · [Measurements](evidence/) · [MIT license](LICENSE) · [Releases](https://github.com/ByronLeeeee/draftspan/releases)
 
 DraftSpan provides two independent tools for document workloads.
 
@@ -61,7 +61,9 @@ Replace the model alias and API root. Pass `--key-env MY_API_KEY` to read creden
 | `complete` | After the first stream finishes |
 | `serial` | One request at a time |
 
-The default wait for `first` and `complete` is bounded at 3.5 seconds. Failure of the leader also opens the gate. The client preserves result order. Missing cache counters remain unknown. The probe records time from batch arrival and suppresses its ranking on errors, missing usage, or a difference in input or output volume over 5% of the largest batch. See [the SDK example](examples/agent.py) for integration.
+The default wait for `first` and `complete` is bounded at 3.5 seconds. Failure of the leader also opens the gate. The client preserves result order. Missing cache counters remain unknown. The probe records time from batch arrival and suppresses its ranking on errors, filtered responses, reasoning alone, missing usage, or a difference in input or output volume over 5% of the largest batch. See [the SDK example](examples/agent.py) for integration.
+
+The client retains any text received before `content_filter` and reports the finish reason. A completed stream with reasoning alone returns empty text. Reasoning is discarded. The client requires a supported finish reason and `[DONE]`.
 
 ### Native inference
 

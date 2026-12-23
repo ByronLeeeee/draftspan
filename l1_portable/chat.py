@@ -66,7 +66,7 @@ def _parse(stream, ready):
     seen = False
     for data in _events(stream):
         if data.strip() == "[DONE]":
-            if not pieces or finish not in ("length", "stop"):
+            if finish is None or (not seen and finish != "content_filter"):
                 raise IncompleteStream()
             return Answer("".join(pieces), finish, prompt, output, cached)
         obj = json.loads(data)
@@ -81,20 +81,29 @@ def _parse(stream, ready):
         output = count(usage.get("completion_tokens"), output)
         cached = count(detail.get("cached_tokens"), count(timing.get("cache_n"), cached))
         for choice in obj.get("choices") or []:
-            if choice.get("index", 0) != 0 or finish is not None:
+            if not isinstance(choice, dict) or choice.get("index", 0) != 0:
                 raise IncompleteStream()
             delta = choice.get("delta") or {}
-            if delta.get("tool_calls") or delta.get("function_call"):
+            if not isinstance(delta, dict) or delta.get("tool_calls") or delta.get("function_call"):
                 raise IncompleteStream()
             val = delta.get("content")
-            if val is not None and not isinstance(val, str):
+            fields = (val, delta.get("reasoning_content"), delta.get("reasoning"))
+            if any(x is not None and not isinstance(x, str) for x in fields):
                 raise IncompleteStream()
-            if not seen and (val or delta.get("reasoning_content") or delta.get("reasoning")):
+            reason = choice.get("finish_reason")
+            if reason not in (None, "stop", "length", "content_filter"):
+                raise IncompleteStream()
+            if finish is not None:
+                # Some providers repeat the terminal choice on the usage frame.
+                if not usage or reason not in (None, finish) or any(fields):
+                    raise IncompleteStream()
+                continue
+            if not seen and any(fields):
                 ready()
                 seen = True
             if val:
                 pieces.append(val)
-            finish = choice.get("finish_reason") or finish
+            finish = reason
     raise IncompleteStream()
 
 
@@ -115,7 +124,8 @@ def chat_batch(*, base_url: str, model: str, material: str, questions: list[str]
     cls, host, port, path = _endpoint(base_url, allow_http)
     headers = {"Accept": "text/event-stream", "Content-Type": "application/json"}
     if api_key:
-        if any(c.isspace() for c in api_key):
+        if not isinstance(api_key, str) or any(
+                ord(c) > 255 or c.isspace() or not c.isprintable() for c in api_key):
             raise ValueError("invalid credential")
         headers["Authorization"] = "Bearer " + api_key
     common = [{"role": "system", "content": system}] if system else []

@@ -2,7 +2,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from math import isfinite
-from threading import Event, Lock
+from threading import Event, RLock
 from time import perf_counter
 from typing import Callable, Generic, TypeVar
 
@@ -51,7 +51,7 @@ def fanout(count: int, run: Callable[[int, Callable[[], None]], T], *,
     if mode == "serial":
         parallel = 1
     opened = Event()
-    mutex = Lock()
+    mutex = RLock()
     started = perf_counter()
     release, when = "", 0.0
 
@@ -69,10 +69,11 @@ def fanout(count: int, run: Callable[[int, Callable[[], None]], T], *,
         result = Outcome(start_ms=elapsed())
 
         def ready():
-            if result.first_ms is None:
-                result.first_ms = elapsed()
-                if i == 0 and mode == "first":
-                    unlock("first")
+            with mutex:
+                if result.first_ms is None:
+                    result.first_ms = elapsed()
+                    if i == 0 and mode == "first":
+                        unlock("first")
 
         try:
             result.value = run(i, ready)

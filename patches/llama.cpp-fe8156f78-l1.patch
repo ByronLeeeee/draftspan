@@ -100,7 +100,7 @@ diff --git a/common/speculative.cpp b/common/speculative.cpp
  
          for (llama_seq_id seq_id = 0; seq_id < (llama_seq_id) n_seq; ++seq_id) {
              auto & dp = dparams[seq_id];
-@@ -1753,12 +1767,28 @@
+@@ -1753,12 +1767,29 @@
                  continue;
              }
  
@@ -119,6 +119,7 @@ diff --git a/common/speculative.cpp b/common/speculative.cpp
 +                lookups[seq_id].end();
 +                continue;
 +            }
++            if (params.size_m == 0) continue;
 +            const uint32_t grant = dp.n_max < 0 ? params.size_m :
 +                std::min<uint32_t>(params.size_m, uint32_t(dp.n_max));
 +            const auto hit = lookups[seq_id].next(*dp.prompt, dp.id_last, grant, {rows, l1_positions, 0});
@@ -135,7 +136,7 @@ diff --git a/common/speculative.cpp b/common/speculative.cpp
      }
  };
  
-@@ -2588,6 +2618,12 @@
+@@ -2588,6 +2619,12 @@
      return spec->dparams[seq_id];
  }
  

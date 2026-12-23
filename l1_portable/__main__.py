@@ -4,9 +4,9 @@ from dataclasses import asdict
 import json
 import os
 from pathlib import Path
-import sys
 
 from .chat import chat_batch
+from ._cli import write_json
 
 
 def main():
@@ -45,7 +45,10 @@ def main():
         for row in out["items"]:
             if row["value"]:
                 row["value"].pop("text")
-    sys.stdout.buffer.write((json.dumps(out, ensure_ascii=False, indent=2) + "\n").encode())
+    try:
+        write_json(out)
+    except OSError:
+        p.error("output I/O failed")
     return int(any(row.error for row in batch.items))
 
 

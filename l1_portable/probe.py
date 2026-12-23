@@ -1,12 +1,12 @@
 """Explicit synthetic cache probe for a user-selected chat endpoint."""
 import argparse
 from dataclasses import asdict
-import json
 import os
 import secrets
 from statistics import median
 
 from .chat import chat_batch
+from ._cli import write_json
 
 MODES = ("direct", "first", "complete", "serial")
 
@@ -21,7 +21,7 @@ def metrics(batch):
     result = asdict(batch)
     for item in result["items"]:
         if item["value"]:
-            item["value"].pop("text")
+            item["value"]["has_text"] = bool(item["value"].pop("text"))
     return result
 
 
@@ -35,7 +35,10 @@ def summary(records):
             comparable = False
             continue
         valid = [r for r in subset if all(not x["error"] and x["first_ms"] is not None
-                                           and x["value"] for x in r["items"])]
+                                           and x["value"]
+                                           and x["value"].get("has_text", True)
+                                           and x["value"]["finish"] != "content_filter"
+                                           for x in r["items"])]
         if len(valid) != len(subset):
             comparable = False
         for r in valid:
@@ -101,9 +104,11 @@ def main():
         result = probe(base_url=a.base_url, model=a.model, api_key=key, allow_http=a.allow_http,
                        rounds=a.rounds, count=a.count, rows=a.rows, wait_seconds=a.wait_seconds,
                        timeout=a.timeout, max_tokens=a.max_tokens, profile=a.profile, usage=not a.no_usage)
+        write_json(result)
+    except OSError:
+        p.error("probe I/O failed")
     except (TypeError, ValueError, OverflowError):
         p.error("check endpoint and probe limits")
-    print(json.dumps(result, indent=2))
     return int(any(item["error"] for row in result["records"] for item in row["items"]))
 
 

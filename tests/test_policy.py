@@ -119,8 +119,9 @@ class Draft(unittest.TestCase):
 
     def test_hash_collision(self):
         a = tuple(range(8))
-        b = next((*a[:-1], n) for n in range(100, 2_000_000)
-                 if hash((*a[:-1], n)) % 65536 == hash(a) % 65536)
+        from l1_portable.draft import _bucket
+        b = (*a[:-1], a[-1] ^ 0x10001)
+        self.assertEqual(_bucket(a), _bucket(b))
         core = Lookup([*b, 2001, 2002, 2003, 2004])
         core.commit(a)
         self.assertEqual(core.propose(4).ids, ())
