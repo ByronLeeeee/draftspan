@@ -1,15 +1,24 @@
 # DraftSpan A100 policy experiments
 
+[中文](README_ZH.md) · [Results](RESULTS.md) · [Raw records](data/)
+
 The two builds are research overlays on the DraftSpan patch shipped at e429acc. The original patch is unchanged. Every test uses a synthetic prompt and one model. No public service is required.
 
-1. On the **Linux build host**, provide an existing llama.cpp checkout containing 5c9cd370bbf6c9fa4aaf4a73fd28c89df47d6098 and a fresh output path. Use LF checkouts. Run `bash experiments/a100/build.sh /path/to/llama.cpp /path/to/new-out`. The command extracts independent source trees, applies the existing patch and each overlay, runs CPU smoke tests and builds two SM80 servers. This convenience script reconstructs a clean build. The measured servers used the FWQ incremental CUDA 12.6 / GCC 11 build tree.
-2. On **Colab A100**, run `policy.ipynb`. Verify hardware first. Upload lab.gz and general.gz to /content. The notebook embeds the exact Python runners and checks the uncompressed server hashes. For independently built servers, verify hashes against your build host and replace the expected values before running. Use a clean runtime for each new experiment. Keep the same VM for both phases. There is no compilation in the notebook.
-3. Save policy2.zip and the final general.zip after idle.py finishes. Run `python experiments/a100/report.py policy2.zip` and `python experiments/a100/report.py general.zip`. Each writes a neighboring CSV. Timed trials use greedy decoding, disabled prompt reuse, one warmup per server and reversed order on the repeated subset. Single-client throughput divides summed generated tokens by summed decode seconds. Multi-client throughput divides summed tokens by elapsed batch seconds including prefill. The matched reference deltas use only corresponding trials. One-off screening results are exploratory.
-4. Inspect batches.jsonl for per-request output length, hash, draft counts and elapsed time. Check servers.jsonl for failures and layer placement. Trace runs use separate servers and are excluded from the timings. Missing trials are not counted as zero. The first matrix uses a narrow substitution grammar that recognizes the benchmark day-count list. The general build removes this literal and supports quoted article numbers and arbitrary quoted pairs. Its additional tasks include wording outside the grammar.
+1. On the **Linux build host**, provide an existing llama.cpp checkout containing 5c9cd370bbf6c9fa4aaf4a73fd28c89df47d6098 and a fresh output path. Use LF checkouts. Run `bash experiments/a100/build.sh /path/to/llama.cpp /path/to/new-out`. The command extracts independent source trees, applies the existing patch and each overlay, runs CPU smoke tests and builds two SM80 servers. This convenience script reconstructs a clean build. The measured servers used the incremental CUDA 12.6 / GCC 11 build tree.
+2. Open [the paired notebook](https://colab.research.google.com/github/ByronLeeeee/draftspan/blob/main/experiments/a100/policy.ipynb) on a fresh Colab A100. Use general.gz from step 1. Set SERVER_SHA to the digest of your uncompressed server from the trusted build host. The notebook checks the GPU, scripts, binary and model files. It downloads pinned synthetic workloads and writes the paired runner. It never builds a server.
+3. Save paired.zip. Run `python experiments/a100/report.py paired.zip` or use `python experiments/a100/report.py experiments/a100/data/paired` on the published data. The CSV is written beside the input. Use stockmtp_gain_pct and fastmtp_gain_pct for comparisons with MTP enabled. Compare direct with fast and stock63 when MTP is off.
+4. Each configuration warms up separately. Single-request rates use summed tokens divided by summed decode time. Concurrent rates use all generated tokens divided by summed batch wall time including prefill. The second trial reverses the mode and task order. Greedy decoding and disabled prompt reuse apply to all modes. Check output tokens, matching hashes and total times together.
+
+## Earlier screening runs
+
+The data directories policy2 and general hold the original JSON and JSONL files. The same report command accepts either directory. To reproduce the initial screen, prepare lab.gz as llama-server at the path specified by bench.py. Run `python bench.py single multi long long:1 multi:1 single:1 probe` from the experiment directory on Colab after downloading the model. The follow-up uses general.gz as llama-general under the same root. Run `python extra.py single single:1`, then `python follow.py`, then `python idle.py`. For independent builds, replace the executable hash in these legacy scripts with the digest from your build host. Use a fresh output directory when settings change.
+
+Inspect batches.jsonl for per-request output length, hash, draft counts and elapsed time. Check servers.jsonl for failures and layer placement. Trace runs use separate servers and are excluded from the timings. Missing trials are not counted as zero. The first matrix uses a narrow substitution grammar that recognizes the benchmark day-count list. The general build removes this literal and supports quoted article numbers and arbitrary quoted pairs. Its additional tasks include wording outside the grammar.
 
 | Mode | Change |
 | --- | --- |
 | stock63 | Native ngram-simple 8/63 path in the same server, lookup extension disabled |
+| stockmtp / fastmtp | Native 8/63 or Fast with the same two-token MTP fallback as mixmtp |
 | fast | Current DraftSpan, 256 positions with fast entry |
 | tail | Allow any draft width from 2 through 63 |
 | hybrid | Native lookup first, switch to DraftSpan for recovery after rejection |

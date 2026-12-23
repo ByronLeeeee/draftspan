@@ -7,6 +7,12 @@ DraftSpan 为复述、局部改写和同材料多问提供两种可独立使用�
 - **请求内原文查找**根据已提交的 token 定位可复制段落，遇到编辑时在附近重新匹配，再按连续接受情况和验证预算调整草稿长度。目标模型负责验证每一轮。
 - **共享前缀调度**比较直接并发、首个有效增量后并发、首条结束后并发和串行四种方式。现有 Agent 可直接调用 [Python 示例](examples/agent.py)。
 
+## DraftSpan Edit 实验
+
+在 Colab A100 上，同开双 token MTP，三项明确替换的解码速度为原生 8/63 的 **3.28 倍**（419.5 对 127.8 tok/s）。六组两轮均生成同一串 966 个 token。自由措辞和纯复制没有同样收益。实验代码单独提供，稳定补丁保持原有行为。
+
+[六组配对结果](experiments/a100/RESULTS_ZH.md) · [复现与构建](experiments/a100/README_ZH.md) · [Colab](https://colab.research.google.com/github/ByronLeeeee/draftspan/blob/main/experiments/a100/policy.ipynb)
+
 ## RTX 6000D 实测
 
 在单张 **NVIDIA RTX 6000D** 上运行 **Qwen4-35B-A3B**，长文复述的单路解码速度提高了 **51.0%**，两路并发的总吞吐提高了 **108.5%**。对同一份 32K 材料一次问八个问题，等齐全部回答的时间从 **5.64 秒缩短到 1.72 秒**。
@@ -44,7 +50,7 @@ DraftSpan 为复述、局部改写和同材料多问提供两种可独立使用�
 
 ## 快速开始
 
-[在 Colab 打开 Qwen4 A100 基准](https://colab.research.google.com/github/ByronLeeeee/draftspan/blob/main/notebooks/draftspan_colab_qwen4_35b_a3b.ipynb)。同一个服务端程序对比普通解码、原生 8/63、DraftSpan 默认升档和快速升档（`--spec-l1-fast`）。测试覆盖 32K token 原文续写（最多输出 8K）、32 条合同的五档修改密度，以及 2、4、8 人并发。单路看解码速度，并发看整批输出量除以整批耗时。模型下载约 38.4 GB，运行会消耗 Colab 算力额度。
+[在 Colab 打开 Qwen4 A100 基准](https://colab.research.google.com/github/ByronLeeeee/draftspan/blob/main/notebooks/draftspan_colab_qwen4_35b_a3b_ZH.ipynb)。同一个服务端程序对比普通解码、原生 8/63、DraftSpan 默认升档和快速升档（`--spec-l1-fast`）。测试覆盖 32K token 原文续写（最多输出 8K）、32 条合同的五档修改密度，以及 2、4、8 人并发。单路看解码速度，并发看整批输出量除以整批耗时。模型下载约 38.4 GB，运行会消耗 Colab 算力额度。
 
 ```sh
 git clone https://github.com/ByronLeeeee/draftspan.git

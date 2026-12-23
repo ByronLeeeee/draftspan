@@ -1,0 +1,214 @@
+{
+  "modes": {
+    "stock63": [
+      "--spec-type",
+      "ngram-simple",
+      "--spec-ngram-simple-size-n",
+      "8",
+      "--spec-ngram-simple-size-m",
+      "63"
+    ],
+    "fast": [
+      "--spec-type",
+      "ngram-simple",
+      "--spec-ngram-simple-size-n",
+      "8",
+      "--spec-ngram-simple-size-m",
+      "63",
+      "--spec-l1-positions",
+      "256",
+      "--spec-l1-fast"
+    ],
+    "tail": [
+      "--spec-type",
+      "ngram-simple",
+      "--spec-ngram-simple-size-n",
+      "8",
+      "--spec-ngram-simple-size-m",
+      "63",
+      "--spec-l1-positions",
+      "256",
+      "--spec-l1-fast"
+    ],
+    "hybrid": [
+      "--spec-type",
+      "ngram-simple",
+      "--spec-ngram-simple-size-n",
+      "8",
+      "--spec-ngram-simple-size-m",
+      "63",
+      "--spec-l1-positions",
+      "256",
+      "--spec-l1-fast"
+    ],
+    "share": [
+      "--spec-type",
+      "ngram-simple",
+      "--spec-ngram-simple-size-n",
+      "8",
+      "--spec-ngram-simple-size-m",
+      "63",
+      "--spec-l1-positions",
+      "256",
+      "--spec-l1-fast"
+    ],
+    "edit": [
+      "--spec-type",
+      "ngram-simple",
+      "--spec-ngram-simple-size-n",
+      "8",
+      "--spec-ngram-simple-size-m",
+      "63",
+      "--spec-l1-positions",
+      "256",
+      "--spec-l1-fast"
+    ],
+    "cost": [
+      "--spec-type",
+      "ngram-simple",
+      "--spec-ngram-simple-size-n",
+      "8",
+      "--spec-ngram-simple-size-m",
+      "63",
+      "--spec-l1-positions",
+      "256",
+      "--spec-l1-fast"
+    ],
+    "sleep": [
+      "--spec-type",
+      "ngram-simple",
+      "--spec-ngram-simple-size-n",
+      "8",
+      "--spec-ngram-simple-size-m",
+      "63",
+      "--spec-l1-positions",
+      "256",
+      "--spec-l1-fast"
+    ],
+    "multi": [
+      "--spec-type",
+      "ngram-simple",
+      "--spec-ngram-simple-size-n",
+      "8",
+      "--spec-ngram-simple-size-m",
+      "63",
+      "--spec-l1-positions",
+      "256",
+      "--spec-l1-fast"
+    ],
+    "combo": [
+      "--spec-type",
+      "ngram-simple",
+      "--spec-ngram-simple-size-n",
+      "8",
+      "--spec-ngram-simple-size-m",
+      "63",
+      "--spec-l1-positions",
+      "256",
+      "--spec-l1-fast"
+    ],
+    "direct": [
+      "--spec-type",
+      "ngram-simple",
+      "--spec-ngram-simple-size-n",
+      "8",
+      "--spec-ngram-simple-size-m",
+      "63",
+      "--spec-l1-positions",
+      "256",
+      "--spec-l1-fast"
+    ],
+    "mtp": [
+      "--spec-type",
+      "draft-mtp",
+      "--spec-draft-n-max",
+      "2"
+    ],
+    "mixmtp": [
+      "--spec-type",
+      "ngram-simple,draft-mtp",
+      "--spec-ngram-simple-size-n",
+      "8",
+      "--spec-ngram-simple-size-m",
+      "63",
+      "--spec-l1-positions",
+      "256",
+      "--spec-l1-fast",
+      "--spec-draft-n-max",
+      "2"
+    ],
+    "assist": [
+      "--spec-type",
+      "ngram-simple",
+      "--spec-ngram-simple-size-n",
+      "8",
+      "--spec-ngram-simple-size-m",
+      "63",
+      "--spec-l1-positions",
+      "256",
+      "--spec-l1-fast"
+    ],
+    "both": [
+      "--spec-type",
+      "ngram-simple,draft-mtp",
+      "--spec-ngram-simple-size-n",
+      "8",
+      "--spec-ngram-simple-size-m",
+      "63",
+      "--spec-l1-positions",
+      "256",
+      "--spec-l1-fast",
+      "--spec-draft-n-max",
+      "2"
+    ],
+    "idle": [
+      "--spec-type",
+      "ngram-simple",
+      "--spec-ngram-simple-size-n",
+      "8",
+      "--spec-ngram-simple-size-m",
+      "63",
+      "--spec-l1-positions",
+      "256",
+      "--spec-l1-fast"
+    ]
+  },
+  "options": {
+    "stock63": "",
+    "fast": "",
+    "tail": "tail",
+    "hybrid": "hybrid",
+    "share": "share",
+    "edit": "edit",
+    "cost": "cost",
+    "sleep": "sleep",
+    "multi": "multi",
+    "combo": "hybrid,tail,share,edit",
+    "direct": "tail,share,edit",
+    "mtp": "",
+    "mixmtp": "tail,share,edit",
+    "assist": "edit,share",
+    "both": "hybrid,tail,share,edit",
+    "idle": "tail,share,edit,sleep"
+  },
+  "server": "fc0a97de973c1870554a3f91ab3d602540f46245034e5cb7d16fc0f78ced74b4",
+  "device": "NVIDIA A100-SXM4-40GB",
+  "revision": "5b8788d17dd22efd7ba0b78c05ac2d02ce35a121",
+  "files": {
+    "Qwen4-35B-A3B-GSQ-RCO-Q3_K-00001-of-00002.gguf": [
+      16614736160,
+      "9dfb9b4696d471f16497e8053fd209550858f3dd64ebee7e2572a6e76cfc54f5"
+    ],
+    "ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf": [
+      21760487616,
+      "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e"
+    ]
+  },
+  "upstream": "5c9cd370bbf6c9fa4aaf4a73fd28c89df47d6098",
+  "base": "b46adaf813205b154908f8e80fc1f4813e3180c4",
+  "script": "8467fcc607b0422386496a4aaf55e19e47e4c9a014e1aaf15fb5fc538f3852fb",
+  "bench_sha": "8467fcc607b0422386496a4aaf55e19e47e4c9a014e1aaf15fb5fc538f3852fb",
+  "follow_sha": "25765b9d122b633b8acf81e6f6bd755c5b7cd3388a8fede8e289cc1eeb733411",
+  "extra_sha": "687d977c5ad239ad933727653f56a98e01c0a50796b3fe4e71b8f24a7afc56a0",
+  "idle_sha": "bf9140f34a6c64b90cd7b09320677cac02adf845814e455dafabd3e902812a4f"
+}

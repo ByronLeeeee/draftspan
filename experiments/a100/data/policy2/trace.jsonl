@@ -1,0 +1,36 @@
+{"mode": "combo", "task": "copy", "shadow": false, "native": 4, "lookup": 0, "widths": [63, 63, 63, 62], "verified": true}
+{"mode": "combo", "task": "contract_edit", "shadow": false, "native": 10, "lookup": 26, "widths": [63, 63, 7, 31, 49, 7, 31, 7, 31, 7, 31, 50, 7, 31, 50, 7, 31, 50, 7, 31, 50, 7, 31, 50, 7, 31, 52, 7, 7, 31, 52, 7, 31, 25, 7, 4], "verified": true}
+{"mode": "combo", "task": "open", "shadow": false, "native": 0, "lookup": 0, "widths": [], "verified": true}
+{"mode": "combo", "task": "edits_08", "shadow": true, "native": 16, "lookup": 0, "widths": [63, 63, 63, 63, 63, 63, 63, 63, 63, 63, 63, 63, 63, 63, 63, 63], "verified": true}
+{"mode": "combo", "task": "duplicates", "shadow": false, "native": 4, "lookup": 3, "widths": [63, 63, 63, 63, 63, 7, 5], "verified": true}
+{"mode": "combo", "task": "rename", "shadow": true, "native": 11, "lookup": 8, "widths": [63, 26, 63, 63, 63, 7, 31, 63, 63, 28, 7, 31, 63, 63, 28, 7, 31, 63, 63], "verified": true}
+{"mode": "direct", "task": "copy", "shadow": false, "native": 0, "lookup": 4, "widths": [63, 63, 63, 62], "verified": true}
+{"mode": "direct", "task": "contract_edit", "shadow": false, "native": 0, "lookup": 33, "widths": [63, 7, 31, 63, 7, 31, 7, 31, 7, 31, 63, 7, 31, 63, 7, 31, 63, 7, 31, 63, 7, 31, 63, 7, 31, 63, 7, 31, 63, 7, 31, 21, 7], "verified": true}
+{"mode": "direct", "task": "open", "shadow": false, "native": 0, "lookup": 0, "widths": [], "verified": true}
+{"mode": "direct", "task": "edits_08", "shadow": true, "native": 0, "lookup": 16, "widths": [63, 63, 63, 63, 63, 63, 63, 63, 63, 63, 63, 63, 63, 63, 63, 42], "verified": true}
+{"mode": "direct", "task": "duplicates", "shadow": false, "native": 0, "lookup": 9, "widths": [7, 31, 63, 63, 63, 7, 31, 7, 5], "verified": true}
+{"mode": "direct", "task": "rename", "shadow": true, "native": 0, "lookup": 11, "widths": [63, 63, 63, 63, 63, 63, 63, 63, 63, 63, 34], "verified": true}
+{"mode": "cost", "task": "copy", "shadow": false, "native": 0, "lookup": 7, "widths": [63, 63, 63, 31, 15, 7, 4], "verified": true}
+{"mode": "cost", "task": "contract_edit", "shadow": false, "native": 0, "lookup": 33, "widths": [63, 7, 31, 63, 7, 31, 7, 31, 7, 31, 63, 7, 31, 31, 7, 31, 31, 7, 31, 31, 7, 31, 31, 7, 31, 31, 7, 31, 31, 7, 31, 15, 7], "verified": true}
+{"mode": "cost", "task": "open", "shadow": false, "native": 0, "lookup": 0, "widths": [], "verified": true}
+{"mode": "cost", "task": "edits_08", "shadow": false, "native": 0, "lookup": 37, "widths": [63, 63, 7, 31, 63, 7, 7, 31, 31, 31, 31, 7, 31, 63, 63, 7, 31, 31, 31, 31, 7, 31, 63, 63, 7, 31, 31, 31, 31, 7, 31, 31, 31, 31, 7, 15, 7], "verified": true}
+{"mode": "cost", "task": "duplicates", "shadow": false, "native": 0, "lookup": 9, "widths": [7, 31, 63, 63, 63, 7, 31, 7, 4], "verified": true}
+{"mode": "cost", "task": "rename", "shadow": false, "native": 0, "lookup": 48, "widths": [63, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 7, 4], "verified": true}
+{"mode": "multi", "task": "copy", "shadow": false, "native": 0, "lookup": 7, "widths": [63, 63, 63, 31, 15, 7, 4], "verified": true}
+{"mode": "multi", "task": "contract_edit", "shadow": false, "native": 0, "lookup": 33, "widths": [63, 7, 31, 63, 7, 31, 7, 31, 7, 31, 63, 7, 31, 63, 7, 31, 63, 7, 31, 63, 7, 31, 63, 7, 31, 63, 7, 31, 63, 7, 31, 15, 7], "verified": true}
+{"mode": "multi", "task": "open", "shadow": false, "native": 0, "lookup": 0, "widths": [], "verified": true}
+{"mode": "multi", "task": "edits_08", "shadow": false, "native": 0, "lookup": 33, "widths": [63, 63, 7, 31, 63, 63, 7, 31, 63, 63, 7, 31, 63, 63, 7, 31, 63, 63, 7, 31, 63, 63, 7, 31, 63, 63, 7, 31, 63, 31, 7, 15, 7], "verified": true}
+{"mode": "multi", "task": "duplicates", "shadow": false, "native": 0, "lookup": 9, "widths": [7, 31, 63, 63, 63, 7, 31, 7, 4], "verified": true}
+{"mode": "multi", "task": "rename", "shadow": false, "native": 0, "lookup": 48, "widths": [63, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 7, 4], "verified": true}
+{"mode": "sleep", "task": "copy", "shadow": false, "native": 0, "lookup": 6, "widths": [63, 63, 63, 15, 7, 4], "verified": true}
+{"mode": "sleep", "task": "contract_edit", "shadow": false, "native": 0, "lookup": 31, "widths": [63, 7, 31, 7, 31, 7, 31, 63, 7, 31, 63, 7, 31, 63, 7, 31, 63, 7, 31, 63, 7, 31, 63, 7, 31, 63, 7, 31, 15, 7, 4], "verified": true}
+{"mode": "sleep", "task": "open", "shadow": false, "native": 0, "lookup": 0, "widths": [], "verified": true}
+{"mode": "sleep", "task": "edits_08", "shadow": false, "native": 0, "lookup": 32, "widths": [63, 7, 31, 63, 63, 7, 31, 63, 63, 7, 31, 63, 63, 7, 31, 63, 63, 7, 31, 63, 63, 7, 31, 63, 63, 7, 31, 63, 31, 7, 15, 7], "verified": true}
+{"mode": "sleep", "task": "duplicates", "shadow": false, "native": 0, "lookup": 7, "widths": [7, 31, 63, 63, 63, 7, 31], "verified": true}
+{"mode": "sleep", "task": "rename", "shadow": false, "native": 0, "lookup": 44, "widths": [63, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 7, 4], "verified": true}
+{"mode": "share", "task": "copy", "shadow": false, "native": 0, "lookup": 7, "widths": [63, 63, 63, 31, 15, 7, 4], "verified": true}
+{"mode": "share", "task": "contract_edit", "shadow": false, "native": 0, "lookup": 33, "widths": [63, 7, 31, 63, 7, 31, 7, 31, 7, 31, 63, 7, 31, 63, 7, 31, 63, 7, 31, 63, 7, 31, 63, 7, 31, 63, 7, 31, 63, 7, 31, 15, 7], "verified": true}
+{"mode": "share", "task": "open", "shadow": false, "native": 0, "lookup": 0, "widths": [], "verified": true}
+{"mode": "share", "task": "edits_08", "shadow": false, "native": 0, "lookup": 33, "widths": [63, 63, 7, 31, 63, 63, 7, 31, 63, 63, 7, 31, 63, 63, 7, 31, 63, 63, 7, 31, 63, 63, 7, 31, 63, 63, 7, 31, 63, 31, 7, 15, 7], "verified": true}
+{"mode": "share", "task": "duplicates", "shadow": false, "native": 0, "lookup": 9, "widths": [7, 31, 63, 63, 63, 7, 31, 7, 4], "verified": true}
+{"mode": "share", "task": "rename", "shadow": false, "native": 0, "lookup": 48, "widths": [63, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 31, 7, 7, 4], "verified": true}

@@ -2,6 +2,12 @@
 
 [简体中文](RESULTS_ZH.md) · [Overview](README.md) · [Reproduction guide](REPRODUCE.md)
 
+## DraftSpan Edit experiment
+
+On a Colab A100, Edit reached **3.28× native 8/63 throughput** on three explicit substitutions with two-token MTP enabled in both modes (419.5 vs 127.8 tok/s). All six configurations generated the same 966 tokens on both passes. Free-form edits and copying did not show the same benefit. The experimental overlay is separate from the stable patch.
+
+[Six-way results](experiments/a100/RESULTS.md) · [Build and reproduce](experiments/a100/README.md) · [Colab](https://colab.research.google.com/github/ByronLeeeee/draftspan/blob/main/experiments/a100/policy.ipynb)
+
 ## RTX 6000D
 
 Long runs of copied text benefited from wider drafts. When several questions shared one document, reusing the prefill reduced waiting time. These measurements cover the NInfer prototype. The [portable implementation](#portable-cpu-results) was tested separately on a CPU.

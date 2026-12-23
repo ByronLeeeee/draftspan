@@ -3,9 +3,15 @@ import csv,json,sys,zipfile
 from pathlib import Path
 from collections import defaultdict
 def report(file):
-    data=zipfile.ZipFile(file)
-    rows=[json.loads(x) for x in data.read('batches.jsonl').splitlines()]
-    cfg=json.loads(data.read('config.json'))
+    path=Path(file)
+    if path.is_dir():
+        raw=(path/'batches.jsonl').read_bytes()
+        cfg=json.loads((path/'config.json').read_bytes())
+    else:
+        with zipfile.ZipFile(file) as data:
+            raw=data.read('batches.jsonl')
+            cfg=json.loads(data.read('config.json'))
+    rows=[json.loads(x) for x in raw.splitlines()]
     print(len(rows),'batches',sum(x['clients'] for x in rows),'requests')
     index={}
     hashes={}
@@ -34,7 +40,8 @@ def report(file):
                 max_launch_ms=round(max(r['launch_ms'] for r in rs),2))
             for k in ['applied','requested_edits','extra_edits','exact_target','recognized']:
                 if any(k in r for r in rs):rec[k]=sum(r[k] for r in rs if k in r)
-            for ref in ('stock63','fast'):
+            for ref in ('stock63','fast','stockmtp','fastmtp','direct'):
+                if not all((task,ref,i) in index for i in ids):continue
                 t,w,rr,nt=get(ref)
                 rec.update({ref+'_gain_pct':round((tp/t-1)*100,2),ref+'_time_saved_pct':round((1-ms/w)*100,2),
                     ref+'_matched':sum(r['stream_hash']==q['stream_hash'] for r,q in zip(rs,rr)),

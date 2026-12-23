@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- Added the [six-way DraftSpan Edit experiment](experiments/a100/RESULTS.md), A100 records and English Colab examples.
 - Added a llama.cpp v1.2.0 patch alongside the legacy benchmark patch. CI checks both pins and upstream master.
 - Added CI for Linux and Windows, Python and C++ tests, patch header verification and package builds.
 - Handled filtered and reasoning-only streams and repeated finish reasons on usage frames. Excluded unanswered and filtered streams from probe rankings.

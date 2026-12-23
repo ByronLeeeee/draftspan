@@ -2,6 +2,12 @@
 
 [English](REPRODUCE.md) · [项目首页](README_ZH.md)
 
+## DraftSpan Edit 实验
+
+在 Colab A100 上，同开双 token MTP，三项明确替换的解码速度为原生 8/63 的 **3.28 倍**（419.5 对 127.8 tok/s）。六组两轮均生成同一串 966 个 token。自由措辞和纯复制没有同样收益。实验代码单独提供，稳定补丁保持原有行为。
+
+[六组配对结果](experiments/a100/RESULTS_ZH.md) · [复现与构建](experiments/a100/README_ZH.md) · [Colab](https://colab.research.google.com/github/ByronLeeeee/draftspan/blob/main/experiments/a100/policy.ipynb)
+
 本页复测公开的可移植版。RTX 6000D 上的 NInfer 原型另有[测量说明](RESULTS_ZH.md#rtx-6000d)和[汇总数据](evidence/rtx6000d.csv)。
 
 原始 CPU 数据请用 [fe8156f78 补丁](patches/llama.cpp-fe8156f78-l1.patch)复测。新版接入请用 [v1.2.0 补丁](patches/llama.cpp-7b923e60-l1.patch)。

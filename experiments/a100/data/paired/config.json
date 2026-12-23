@@ -1,0 +1,98 @@
+{
+  "modes": {
+    "stock63": [
+      "--spec-type",
+      "ngram-simple",
+      "--spec-ngram-simple-size-n",
+      "8",
+      "--spec-ngram-simple-size-m",
+      "63"
+    ],
+    "stockmtp": [
+      "--spec-type",
+      "ngram-simple,draft-mtp",
+      "--spec-ngram-simple-size-n",
+      "8",
+      "--spec-ngram-simple-size-m",
+      "63",
+      "--spec-draft-n-max",
+      "2"
+    ],
+    "fast": [
+      "--spec-type",
+      "ngram-simple",
+      "--spec-ngram-simple-size-n",
+      "8",
+      "--spec-ngram-simple-size-m",
+      "63",
+      "--spec-l1-positions",
+      "256",
+      "--spec-l1-fast"
+    ],
+    "fastmtp": [
+      "--spec-type",
+      "ngram-simple,draft-mtp",
+      "--spec-ngram-simple-size-n",
+      "8",
+      "--spec-ngram-simple-size-m",
+      "63",
+      "--spec-l1-positions",
+      "256",
+      "--spec-l1-fast",
+      "--spec-draft-n-max",
+      "2"
+    ],
+    "direct": [
+      "--spec-type",
+      "ngram-simple",
+      "--spec-ngram-simple-size-n",
+      "8",
+      "--spec-ngram-simple-size-m",
+      "63",
+      "--spec-l1-positions",
+      "256",
+      "--spec-l1-fast"
+    ],
+    "mixmtp": [
+      "--spec-type",
+      "ngram-simple,draft-mtp",
+      "--spec-ngram-simple-size-n",
+      "8",
+      "--spec-ngram-simple-size-m",
+      "63",
+      "--spec-l1-positions",
+      "256",
+      "--spec-l1-fast",
+      "--spec-draft-n-max",
+      "2"
+    ]
+  },
+  "options": {
+    "stock63": "",
+    "stockmtp": "",
+    "fast": "",
+    "fastmtp": "",
+    "direct": "tail,share,edit",
+    "mixmtp": "tail,share,edit"
+  },
+  "revision": "5b8788d17dd22efd7ba0b78c05ac2d02ce35a121",
+  "files": {
+    "Qwen4-35B-A3B-GSQ-RCO-Q3_K-00001-of-00002.gguf": [
+      16614736160,
+      "9dfb9b4696d471f16497e8053fd209550858f3dd64ebee7e2572a6e76cfc54f5"
+    ],
+    "ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf": [
+      21760487616,
+      "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e"
+    ]
+  },
+  "server": "fc0a97de973c1870554a3f91ab3d602540f46245034e5cb7d16fc0f78ced74b4",
+  "upstream": "5c9cd370bbf6c9fa4aaf4a73fd28c89df47d6098",
+  "base": "b46adaf813205b154908f8e80fc1f4813e3180c4",
+  "device": "NVIDIA A100-SXM4-40GB",
+  "scripts": {
+    "paired.py": "876fceee4649e9e330dac9d274484da9007e3da14ba1b242f11cf444d4eec308",
+    "bench.py": "8467fcc607b0422386496a4aaf55e19e47e4c9a014e1aaf15fb5fc538f3852fb",
+    "extra.py": "687d977c5ad239ad933727653f56a98e01c0a50796b3fe4e71b8f24a7afc56a0"
+  }
+}

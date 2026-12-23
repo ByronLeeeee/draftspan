@@ -4,6 +4,7 @@
 
 ## 尚未发布
 
+- 增加独立的 [DraftSpan Edit 六组 A100 实验](experiments/a100/RESULTS_ZH.md)、原始数据及英文 Colab 示例。
 - 为 llama.cpp v1.2.0 增加独立补丁，保留旧版复测入口。CI 检查两个固定版本和上游 master。
 - 增加 Linux 和 Windows 持续集成，覆盖 Python、C++、补丁头文件一致性和打包。
 - 支持内容过滤、仅推理片段和用量分片重复结束标志。探针排名排除无正文或被过滤的响应。

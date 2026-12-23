@@ -2,6 +2,12 @@
 
 [简体中文](REPRODUCE_ZH.md) · [Overview](README.md) · [Results](RESULTS.md)
 
+## DraftSpan Edit experiment
+
+On a Colab A100, Edit reached **3.28× native 8/63 throughput** on three explicit substitutions with two-token MTP enabled in both modes (419.5 vs 127.8 tok/s). All six configurations generated the same 966 tokens on both passes. Free-form edits and copying did not show the same benefit. The experimental overlay is separate from the stable patch.
+
+[Six-way results](experiments/a100/RESULTS.md) · [Build and reproduce](experiments/a100/README.md) · [Colab](https://colab.research.google.com/github/ByronLeeeee/draftspan/blob/main/experiments/a100/policy.ipynb)
+
 These steps cover the portable implementation. For the RTX 6000D prototype, see the [NInfer methodology](RESULTS.md#rtx-6000d) and [aggregate measurements](evidence/rtx6000d.csv).
 
 Use the [fe8156f78 patch](patches/llama.cpp-fe8156f78-l1.patch) for the historical CPU results. For a new integration use the [v1.2.0 patch](patches/llama.cpp-7b923e60-l1.patch).

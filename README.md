@@ -7,6 +7,12 @@ DraftSpan provides two independent tools for document workloads.
 - A request-local lookup proposes tokens from the original prompt, finds the source again after an edit, and limits draft length using previous acceptances and the verifier's position budget. The host model verifies every proposal.
 - A client compares four ways of asking independent questions about the same material. Its purpose is to reduce the cost of processing a shared input prefix.
 
+## DraftSpan Edit experiment
+
+On a Colab A100, Edit reached **3.28× native 8/63 throughput** on three explicit substitutions with two-token MTP enabled in both modes (419.5 vs 127.8 tok/s). All six configurations generated the same 966 tokens on both passes. Free-form edits and copying did not show the same benefit. The experimental overlay is separate from the stable patch.
+
+[Six-way results](experiments/a100/RESULTS.md) · [Build and reproduce](experiments/a100/README.md) · [Colab](https://colab.research.google.com/github/ByronLeeeee/draftspan/blob/main/experiments/a100/policy.ipynb)
+
 ## RTX 6000D results
 
 On a single **NVIDIA RTX 6000D** running **Qwen4-35B-A3B**, long document copying gained **51.0%** in decode speed for one request and **108.5%** in aggregate throughput for two concurrent requests. Eight questions about the same 32K input finished in **1.72 seconds**, down from **5.64 seconds**.
@@ -31,7 +37,7 @@ Across both runs, each build served 1,267 synthetic requests in 463 paired batch
 
 ## Quick start
 
-[Open the Qwen4 A100 benchmark in Colab](https://colab.research.google.com/github/ByronLeeeee/draftspan/blob/main/notebooks/draftspan_colab_qwen4_35b_a3b.ipynb) (Chinese instructions). It compares plain decoding, stock 8/63, the default DraftSpan ramp and `--spec-l1-fast` on one patched server binary. The suite includes a 32K-token source with up to 8K generated tokens, five edit densities across 32 clauses, and 2, 4 and 8 concurrent clients. Compare single-request decode speed separately from aggregate throughput measured over batch wall time. The model download is about 38.4 GB and the run consumes Colab compute units.
+[Open the Qwen4 A100 benchmark in Colab](https://colab.research.google.com/github/ByronLeeeee/draftspan/blob/main/notebooks/draftspan_colab_qwen4_35b_a3b.ipynb) (English examples). It compares plain decoding, stock 8/63, the default DraftSpan ramp and `--spec-l1-fast` on one patched server binary. The suite includes a 32K-token source with up to 8K generated tokens, five edit densities across 32 clauses, and 2, 4 and 8 concurrent clients. Compare single-request decode speed separately from aggregate throughput measured over batch wall time. The model download is about 38.4 GB and the run consumes Colab compute units.
 
 The standard client needs Python 3.10 or later. Reproduction scripts use Python 3.11. The Python module retains its original name, `l1_portable`.
 
